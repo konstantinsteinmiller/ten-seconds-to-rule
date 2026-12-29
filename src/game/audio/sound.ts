@@ -72,6 +72,9 @@ export class Sound {
     s.start(when)
   }
 
+  /** A hoof on the track: heavier the faster, his from ahead and further off. */
+  hoof(who: 'ruler' | 'champion', v: number): void { this.play(who === 'ruler' ? 'step' : 'stomp', { gain: who === 'ruler' ? Math.min(1.3, 0.35 + v * 0.11) : Math.min(0.5, 0.1 + v * 0.045), rate: (who === 'ruler' ? 0.62 : 0.8) + Math.random() * 0.16, wet: 0.05, pan: who === 'ruler' ? 0.12 : -0.18, gap: 0.03 }) }
+
   // ── the Herald ──
 
   /** `cut`: speak at once. Else after the line that is on. */
@@ -122,7 +125,7 @@ export class Sound {
       if (e.phase === 'OATH') { this.oath = 0; this.fetchLines(k => k.startsWith('oath_') || k === 'decree_1'); if (this.get().running) this.tell() }
       if (e.phase === 'P5_CORONATION') this.fetchLines(k => k.startsWith('trial_') || k === 'seized' || k === 'knife')
       if (e.phase === 'P1_SATCHEL') { this.say(`satchel_${e.court}`); this.play('creak') }
-      if (e.phase === 'P2_CLASH') { this.shut(); this.queue = []; this.play('heavy'); this.play('parry', { gain: 0.5, rate: 0.75 }); this.say(`clash_${e.court}`, true) }
+      if (e.phase === 'P2_CLASH') { this.shut(); this.queue = []; this.play('heavy'); this.play('parry', { gain: 0.5, rate: 0.75 }); this.say(this.get().joust && e.court === 3 ? 'clash_1' : `clash_${e.court}`, true) }
       if (e.phase === 'P3_VERDICT') this.play('stone')
       if (e.phase === 'P4_FINISHER') { this.play('anvil', { gain: 0.8, rate: 0.8 }); this.say(this.get().needed > 1 ? 'finisher_last' : 'finisher', true); this.fetchLines(k => k.startsWith('ending_')) }
     })
@@ -143,12 +146,21 @@ export class Sound {
     bus.on('refused', () => this.play('no', { gap: 0.12 }))
     bus.on('swing', e => this.play((['swing', 'swing2', 'heavy'] as const)[e.combo]!, { rate: 0.95 + Math.random() * 0.1 }))
     bus.on('hit', e => this.play(e.heavy ? 'smash' : Math.random() < 0.5 ? 'hit' : 'hit2', { pan: at(e.x), rate: 0.95 + Math.random() * 0.1 }))
+    bus.on('charging', () => this.play('gather', { gain: 1, rate: 0.5 })); bus.on('charged', () => { this.play('ready', { gain: 1.1, rate: 0.8, wet: 0.4 }); this.play('ignite', { gain: 0.35, rate: 1.4 }) })
+    bus.on('heavy', e => { this.play('heavy', { gain: 0.8 + e.k * 0.5, rate: 0.95 - e.k * 0.2 }); if (e.hit) { this.play('slam', { gain: 0.5 + e.k * 0.7, wet: 0.4 }); if (e.k > 0.5) this.play('crack', { gain: 0.7, rate: 0.9 }) } }); bus.on('tumble', () => this.play('fall', { gain: 0.6, rate: 1.3 }))
+    bus.on('glow', e => { if (e.n) this.play('slot', { gain: 0.5, rate: 0.9 + e.n * 0.12 }); if (e.n === 5) this.play('crest', { gain: 0.7, rate: 1.15, wet: 0.4 }) })
+    bus.on('dance', () => { this.play('phial', { gain: 0.6, rate: 0.7 }); this.play('rush', { gain: 0.7, rate: 1.3 }) }); bus.on('cut', e => this.play(e.last ? 'heavy' : e.index % 2 ? 'swing2' : 'swing', { gain: 1, rate: e.last ? 0.85 : 1.15 + e.index * 0.05, pan: Math.sin(e.yaw) * -0.35, gap: 0.02 }))
     bus.on('parryUp', () => this.play('guard')); bus.on('parried', e => this.play(e.perfect ? 'perfect' : 'parry', { wet: 0.4 })); bus.on('dash', () => this.play('dash'))
     bus.on('hurt', () => this.play('hurt')); bus.on('windup', e => { if (e.kind !== 'drag') this.play('gather', { gain: e.kind === 'pendulum' ? 0.8 : 1 }) })
     bus.on('land', e => { if (e.kind === 'slam') this.play('slam', { wet: 0.4 }); else if (e.kind === 'charge') this.play('rush'); else if (e.kind === 'sigils') this.play('sigil', { pan: at(e.x), gap: 0.05 }); else if (e.kind === 'ember') this.play('ember', { pan: at(e.x) }); else this.play('heavy', { rate: 0.72, gain: 1.2 }) })
     bus.on('broken', () => { this.play('crack', { wet: 0.4 }); this.say('broken', true) }); bus.on('down', () => { this.play('fall', { wet: 0.4 }); this.say('down', true) }); bus.on('up', () => this.play('rise'))
     bus.on('horn', () => this.play('horn', { wet: 0.5 })); bus.on('phial', () => this.play('phial')); bus.on('ignite', () => this.play('ignite')); bus.on('drag', () => this.play('drag')); bus.on('heal', () => this.play('heal', { gap: 0.2 }))
     bus.on('outcome', e => this.say(`verdict_${e.outcome}`, true)); bus.on('sigilOpen', () => this.play('ready', { wet: 0.4 })); bus.on('sigil', () => this.play('crest', { wet: 0.5 }))
+    // The lists: hooves come from the stage (hoof), the rest is iron and splintering ash.
+    bus.on('charge', () => { this.play('horn', { gain: 0.6, rate: 1.22, wet: 0.4 }); this.play('cheer', { gain: 0.35, wet: 0.4 }) }); bus.on('spur', e => { this.play('dash', { gain: 0.8, rate: 0.9 + e.n * 0.12 }); this.play('ready', { gain: 0.35, rate: 1 + e.n * 0.14 }) })
+    bus.on('thrust', e => { if (e.grade === 'miss') { this.play('swing', { rate: 0.7 }); this.play('jeer', { gain: 0.35, rate: 1.15 }); return } const full = e.grade === 'perfect'; this.play(e.grade === 'glance' ? 'parry' : 'smash', { gain: 1.1, rate: full ? 0.86 : 1, wet: 0.4 }); this.play('crack', { gain: e.grade === 'glance' ? 0.4 : 0.85, rate: 1.25 }); if (e.grade !== 'glance') this.play('cheer', { gain: full ? 0.8 : 0.5, wet: 0.4 }) })
+    bus.on('call', e => { if (e.grade === 'miss') { this.play('miss'); return } this.play(e.won ? 'crest' : 'swing2', { gain: 0.8, rate: 0.92 + e.index * 0.06, pan: e.side * 0.4, wet: 0.3 }); if (e.won) this.play('cheer', { gain: 0.5, pan: e.side * 0.6, rate: 0.95 + Math.random() * 0.1, wet: 0.4 }); else this.play('hit2', { gain: 0.7, pan: e.side * 0.4 }) })
+    bus.on('vow', e => { this.play(e.good ? 'anvil2' : 'miss', { gain: 0.8, rate: 0.8 + e.index * 0.1, wet: 0.5 }) })
     bus.on('beat', e => { if (e.grade === 'miss') this.play('miss'); else { this.play(e.grade === 'perfect' ? 'anvil2' : 'anvil', { wet: 0.4 }); this.play('smash') } })
     bus.on('sentence', e => {
       this.mood = !e.won ? 'loss' : e.ending === 'IRON_TYRANT' ? 'iron' : 'win'

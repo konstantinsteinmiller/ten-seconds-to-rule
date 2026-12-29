@@ -1,7 +1,7 @@
 # Ten Seconds to Rule
 
 You're king, everybody wants your chair, and every decision takes exactly ten
-seconds. Make a ruling, raid the chest, win the duel, pass the sentence. Three
+seconds. Make a ruling, raid the chest, win the duel with sword or lance, pass the sentence. Three
 challengers, three trials, three endings, about five minutes per reign.
 
 A 3D browser game made for a game jam with the theme "10 Seconds". It runs on

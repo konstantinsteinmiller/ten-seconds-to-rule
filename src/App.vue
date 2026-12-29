@@ -7,6 +7,7 @@ import Decrees from '@/components/Decrees.vue'
 import Key from '@/components/Key.vue'
 import Pic from '@/components/Pic.vue'
 import Pause from '@/components/Pause.vue'
+import Rings from '@/components/Rings.vue'
 import Satchel from '@/components/Satchel.vue'
 import SentenceBar from '@/components/Sentence.vue'
 import Tally from '@/components/Tally.vue'
@@ -41,9 +42,12 @@ onMounted(() => { { const c = canvas.value!; const d = Math.min(devicePixelRatio
       Blades(:engine="engine" :hud="sample")
     .stage
       Clash(:engine="engine" :hud="sample")
+      Clash(:engine="engine" :hud="{ ...sample, glow: 5, hint: 'dance' }")
       Verdict(:engine="engine" :hud="sample")
       Challenge(:hud="sample")
       Trial(:engine="engine" :hud="sample")
+      Clash(:engine="engine" :hud="{ ...sample, lists: true, thrusts: ['good'] }")
+      Rings(:engine="engine" :hud="{ ...sample, phase: 'P5_CORONATION', calls: ['good', 'miss', null], waiting: null }")
     .foot
       Decrees(:engine="engine" :hud="sample")
       Satchel(:engine="engine" :hud="sample")
@@ -68,7 +72,8 @@ onMounted(() => { { const c = canvas.value!; const d = Math.min(devicePixelRatio
       Trial(v-if="hud.phase === 'TRIAL'" :engine="engine" :hud="hud")
       Clash(v-if="hud.phase === 'P2_CLASH'" :engine="engine" :hud="hud")
       Verdict(v-if="hud.phase === 'P3_VERDICT'" :engine="engine" :hud="hud")
-    .foot(v-if="hud.state === 'play'" :class="hud.phase")
+      Rings(v-if="hud.phase === 'OATH' || (hud.phase === 'P5_CORONATION' && !hud.waiting)" :key="hud.phase" :engine="engine" :hud="hud")
+    .foot(v-if="hud.state === 'play'" :class="[hud.phase, { afoot: hud.phase === 'P2_CLASH' && !hud.lists }]")
       Challenge(v-if="answering" :hud="hud" @said="answered = true")
       Transition(name="say")
         .say(v-if="words && !answering && hud.trial !== 'petitions'" :key="words")

@@ -1,0 +1,13 @@
+{
+  "note": "The horse's skeleton, bind pose, in the riders' own metres (a horse is drawn at its rider's scale); it faces +z, L is its own left (+x). Every bone frame is unrotated in the bind pose.",
+  "bones": ["root", "barrel", "pelvis", "chest", "neck", "neck2", "head", "tail", "tail2", "tail3", "armL", "foreL", "cannonL", "pastL", "hoofL", "armR", "foreR", "cannonR", "pastR", "hoofR", "thighL", "gaskL", "hockL", "ankleL", "heelL", "thighR", "gaskR", "hockR", "ankleR", "heelR"],
+  "parents": { "barrel": "root", "pelvis": "barrel", "chest": "barrel", "neck": "chest", "neck2": "neck", "head": "neck2", "tail": "pelvis", "tail2": "tail", "tail3": "tail2", "armL": "chest", "foreL": "armL", "cannonL": "foreL", "pastL": "cannonL", "hoofL": "pastL", "armR": "chest", "foreR": "armR", "cannonR": "foreR", "pastR": "cannonR", "hoofR": "pastR", "thighL": "pelvis", "gaskL": "thighL", "hockL": "gaskL", "ankleL": "hockL", "heelL": "ankleL", "thighR": "pelvis", "gaskR": "thighR", "hockR": "gaskR", "ankleR": "hockR", "heelR": "ankleR" },
+  "pivots": {
+    "root": [0, 0, 0], "barrel": [0, 0.77, -0.02], "pelvis": [0, 0.80, -0.23], "chest": [0, 0.76, 0.17], "neck": [0, 0.82, 0.31], "neck2": [0, 1.03, 0.45], "head": [0, 1.19, 0.555],
+    "tail": [0, 0.86, -0.475], "tail2": [0, 0.68, -0.575], "tail3": [0, 0.44, -0.590],
+    "armL": [0.112, 0.665, 0.375], "foreL": [0.118, 0.530, 0.255], "cannonL": [0.118, 0.295, 0.272], "pastL": [0.118, 0.110, 0.262], "hoofL": [0.118, 0.048, 0.300],
+    "armR": [-0.112, 0.665, 0.375], "foreR": [-0.118, 0.530, 0.255], "cannonR": [-0.118, 0.295, 0.272], "pastR": [-0.118, 0.110, 0.262], "hoofR": [-0.118, 0.048, 0.300],
+    "thighL": [0.100, 0.755, -0.330], "gaskL": [0.128, 0.550, -0.215], "hockL": [0.122, 0.355, -0.405], "ankleL": [0.120, 0.118, -0.375], "heelL": [0.120, 0.050, -0.335],
+    "thighR": [-0.100, 0.755, -0.330], "gaskR": [-0.128, 0.550, -0.215], "hockR": [-0.122, 0.355, -0.405], "ankleR": [-0.120, 0.118, -0.375], "heelR": [-0.120, 0.050, -0.335]
+  }
+}

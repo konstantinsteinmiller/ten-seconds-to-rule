@@ -58,12 +58,20 @@ export const seated = (name: ModelName): BufferAttribute => {
 
 /** What every painted surface shares: the hall's mood and the lit seconds. */
 export const mood: Record<string, IUniform> = {
-  uTime: { value: 0 }, uLeft: { value: 10 }, uHeat: { value: 0 },
+  uTime: { value: 0 }, uLeft: { value: 10 }, uHeat: { value: 0 }, /** outside: how much the stands are on their feet */ uCheer: { value: 0.3 },
 }
 /** Banners hang from their rod and stir the more the lower they are: those on the back wall towards the hall, those on the columns likewise. */
 const HANG = `
   if (abs(vBone - 21.0) < 0.5) { bool side = abs(position.x) > 6.0; float sw = clamp(((side ? 4.05 : 7.4) - position.y) / 3.2, 0.0, 1.0); float ph = position.z * 1.7 + (side ? sign(position.x) : floor(position.x)); sw *= sw;
     float a = (0.5 + 0.35 * sin(uTime * 1.1 + ph + position.y * 1.3) + 0.15 * sin(uTime * 1.9 + ph)) * 0.16 * sw; if (side) transformed.x -= sign(position.x) * a; else transformed.z += a; }`
+/** The people in the stands: they rock, jump and throw up their arms, each in their own time. */
+const FOLK = `
+  { float who = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453); float wild = clamp(uCheer * (0.65 + who * 0.8) - 0.12, 0.0, 1.0); float beat = uTime * (4.6 + who * 2.6) + who * 40.0; float b = skinIndex.x;
+    if (b > 0.5 && b < 2.5) { float side = b < 1.5 ? 1.0 : -1.0; float up = side * (wild * 2.35 + 0.12 * sin(uTime * 1.7 + who * 20.0) + wild * 0.38 * sin(beat * 1.6 + side)); vec2 j = vec2(0.2 * side, 0.62); vec2 q = transformed.xy - j; transformed.xy = j + mat2(cos(up), sin(up), -sin(up), cos(up)) * q; transformed.z *= 1.0 - wild * 0.7; }
+    if (b > 2.5) transformed.z += 0.02 * sin(uTime * 1.3 + who * 30.0); float lean = 0.05 * sin(uTime * 1.1 + who * 25.0); transformed.x += transformed.y * lean; transformed.y += abs(sin(beat)) * 0.16 * wild; }`
+/** Flags stream, hangings stir. */
+const FLAGS = `
+  if (abs(skinIndex.x - 1.0) < 0.5) { float ph = position.x * 2.1 + position.z * 0.7; transformed.z += sin(uTime * 3.4 - ph) * 0.085; transformed.y += sin(uTime * 2.6 - ph) * 0.03; }`
 /** The arena's ten inlaid bars go out with the seconds; so do the ten studs of the dial over the throne. */
 const LIT = `
         if (vBone > 0.5 && vBone < 10.5) { float on = clamp(uLeft - (vBone - 1.0), 0.0, 1.0); float hot = step(uLeft, 3.0); outgoingLight = mix(diffuseColor.rgb * 0.16, mix(vec3(1.0, 0.43, 0.06), vec3(1.0, 0.14, 0.03), hot) * (1.15 + 0.35 * hot * sin(uTime * 14.0)), on); }
@@ -71,18 +79,18 @@ const LIT = `
         if (vBone > 21.5 && vBone < 24.5) outgoingLight += diffuseColor.rgb * 0.25;`
 /** No two of the court wear quite the same dye; eyes keep their light in the shade. */
 const CAST = `
-        if (vRow > 3.5) { float h = fract(sin(vRow * 12.9898) * 43758.5453); outgoingLight *= mix(vec3(0.86, 0.82, 0.8), vec3(1.1, 1.06, 1.0), h); }
+        if (vRow > 7.5) { float h = fract(sin(vRow * 12.9898) * 43758.5453); outgoingLight *= mix(vec3(0.86, 0.82, 0.8), vec3(1.1, 1.06, 1.0), h); }
         outgoingLight = mix(outgoingLight, diffuseColor.rgb * 1.05, vColor.a);`
 /** Matte paint, soft light with a warm wrap and a cool rim that lifts figures off the dark hall. */
-export const paintMaterial = (o: { rim?: number; flash?: boolean; hall?: boolean; side?: boolean; glow?: number; cast?: (s: WebGLProgramParametersWithUniforms) => void } = {}): MeshLambertMaterial & { flash: IUniform<Color>; flashK: IUniform<number> } => {
+export const paintMaterial = (o: { rim?: number; flash?: boolean; hall?: boolean; folk?: boolean; lists?: boolean; side?: boolean; glow?: number; cast?: (s: WebGLProgramParametersWithUniforms) => void } = {}): MeshLambertMaterial & { flash: IUniform<Color>; flashK: IUniform<number> } => {
   const m = new MeshLambertMaterial({ vertexColors: true, ...(o.side && { side: DoubleSide }) }) as MeshLambertMaterial & { flash: IUniform<Color>; flashK: IUniform<number> }
   m.flash = { value: new Color('#ffffff') }; m.flashK = { value: 0 }
-  const kind = o.hall ? 'hall' : o.cast ? 'cast' : ''; const own = { uRim: { value: o.rim ?? 0.35 }, uGlow: { value: o.glow ?? 0 } }
+  const kind = o.hall ? 'hall' : o.cast ? 'cast' : o.folk ? 'folk' : o.lists ? 'lists' : ''; const own = { uRim: { value: o.rim ?? 0.35 }, uGlow: { value: o.glow ?? 0 } }
   m.customProgramCacheKey = () => kind
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, mood, own, { uFlash: m.flash, uFlashK: m.flashK })
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform float uTime;\n${o.hall ? 'varying float vBone;' : ''}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${o.hall ? `vBone = skinIndex.x;${HANG}` : ''}`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform float uTime;\n${o.hall ? 'varying float vBone;' : ''}${o.folk || o.lists ? 'attribute vec4 skinIndex; uniform float uCheer;' : ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${o.hall ? `vBone = skinIndex.x;${HANG}` : o.folk ? FOLK : o.lists ? FLAGS : ''}`)
     o.cast?.(s)
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec3 uFlash; uniform float uFlashK, uLeft, uTime, uHeat, uRim, uGlow;\n${o.hall ? 'varying float vBone;' : ''}${o.cast ? 'varying float vRow;' : ''}`)
       .replace('#include <opaque_fragment>', `

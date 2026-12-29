@@ -12,12 +12,12 @@ const left = ref(10); let shown = -1; let gLast = -1
 const draw = (e: Engine): void => {
   const n = Math.ceil(e.reign.clock.remaining * 10 - 1e-6)
   if (n !== shown && whole.value) { shown = n; whole.value.textContent = String(Math.floor(n / 10)); tenth.value!.textContent = `.${n % 10}`; left.value = Math.ceil(n / 10) }
-  const c = e.reign.clash; const g = c ? Math.round(Math.max(0, 1 - c.champion.posture / c.max) * 400) / 400 : 1; if (g !== gLast && guard.value) { gLast = g; guard.value.style.transform = `translateX(${(1 - g) * 100}%)` } if (!guard.value) gLast = -1
+  const c = e.reign.duel; const g = c ? Math.round(Math.max(0, 1 - c.champion.posture / c.max) * 400) / 400 : 1; if (g !== gLast && guard.value) { gLast = g; guard.value.style.transform = `translateX(${(1 - g) * 100}%)` } if (!guard.value) gLast = -1
 }
 onMounted(() => { props.engine.frame.add(draw); draw(props.engine) }); onBeforeUnmount(() => props.engine.frame.delete(draw))
 const hp = computed(() => Math.min(1, props.hud.hp / props.hud.maxHp))
 const armed = computed(() => ['P1_SATCHEL', 'P2_CLASH'].includes(props.hud.phase))
-const name = computed(() => (props.hud.phase === 'P5_CORONATION' && props.hud.sentence && !props.hud.sentence.won ? T.mockery : T.phase[props.hud.phase]))
+const name = computed(() => (props.hud.phase === 'P5_CORONATION' && props.hud.sentence && !props.hud.sentence.won ? T.mockery : props.hud.lists ? T.lists : T.phase[props.hud.phase]))
 const at = (i: number): Record<string, string> => { const a = (i / 10) * Math.PI * 2; return { left: `${50 + 36.8 * Math.sin(a)}%`, top: `${57.8 - 33.05 * Math.cos(a)}%` } }
 </script>
 

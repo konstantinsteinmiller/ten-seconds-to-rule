@@ -23,6 +23,14 @@ export const T = {
     sanctuary: 'First show me you can keep what you promise!', ember: 'Fire? Good. I was born in it!', vault: 'You took our bread. I take your crown!',
     ash: 'Burn, then. I will sweep up.', stone: 'Stone breaks.', mercy: 'Keep your pity. I want the chair.', silence: 'No answer? Then the blade will answer!',
   } satisfies Record<DecreeId, string>,
+  /** The same rulings and relics where the duel is ridden. */
+  ridden: {
+    levy: 'Your lance hits 35% harder', sanctuary: 'A parried lance cracks his guard', ember: 'You can lean 45% sooner, his lance comes 20% sooner. Score +30%', ash: 'Your lance +70%, wounds +50%', stone: 'Your lance no longer sways',
+    seal: 'Longer shield, −15 max health', spurs: 'Every charge starts with one spur', horn: 'Once: he opens his guard', whetstone: 'Your lance hits 30% harder', phial: 'Once: his horse shies',
+  } as Partial<Record<DecreeId | RelicId, string>>,
+  lists: 'Joust', spur: 'Spur', shield: 'Shield', lean: 'Lean', steer: 'Steer', aimLance: 'Steer your lance onto the golden mark',
+  thrust: { perfect: 'Full on the mark!', good: 'A clean hit', glance: 'Glanced off', miss: 'Past him' },
+  greet: 'Greet whoever cheers', fend: 'Fend off the fruit', vow: 'Swear it', left: 'Left', right: 'Right',
   challenge: 'By the Law of Ten: win in ten seconds, keep the crown', aim: 'Break the guard before the dial runs out',
   trial: {
     tithe: ['Tribute', 'Catch the gold, dodge the tomatoes'], traitors: ['Traitors', 'Point at the one who does not join in'], petitions: ['Petitions', 'Stamp the golden crown, burn all others'],
@@ -35,7 +43,7 @@ export const T = {
     horn: ['War Horn', 'Once: staggers the champion'], whetstone: ['Whetstone', 'Cleaves hit 30% harder'], phial: ['Brazier Phial', 'Once: fire under the champion'],
   } satisfies Record<RelicId, [string, string]>,
   chained: 'Chained', close: 'Close the lid', locked: 'Locked', take: 'Take what you need', empty: 'Empty slot', full: 'No free slot',
-  move: 'Move', cleave: 'Cleave', parry: 'Parry', dash: 'Dash', broken: 'Broken', posture: 'Guard', health: 'Health',
+  move: 'Move', cleave: 'Cleave', parry: 'Parry', dash: 'Dash', dance: 'Sword dance', holdOn: 'Hold the attack for a heavy blow', dances: 'Five hits unhurt: the sword dance is yours', broken: 'Broken', posture: 'Guard', health: 'Health',
   outcome: { flawless: 'Flawless', bloodied: 'Bloodied', cornered: 'Cornered', fallen: 'Fallen' } satisfies Record<Outcome, string>,
   outcomeLine: { flawless: 'Not one wound', bloodied: 'Wounded, and standing', cornered: 'His guard held', fallen: 'One last stand' } satisfies Record<Outcome, string>,
   scales: { task: 'Keep the scales level', full: 'A steady hand', press: { left: 'Press your pan down', right: 'Press the other pan down' } },
@@ -48,5 +56,5 @@ export const T = {
   retry: 'Hold court again', again: 'Begin a new reign', endings: 'Endings found',
   pause: 'Court is paused', goOn: 'Go on', music: 'Music', sfx: 'Effects', voice: 'Herald', calm: 'Less shaking', abdicate: 'Start the reign over', sure: 'Press again to start over', controls: 'Controls',
   stuck: 'The hall is slow to open. Reload the page if nothing moves.', failed: 'The hall did not open. Reload the page to try again.', noGl: 'This browser cannot draw the hall (WebGL 2 is off).',
-  score: { early: 'Decisive', hit: '', parry: 'Parry', perfect: 'Perfect parry', broken: 'Guard broken', clutch: 'Buzzer clutch', outcome: 'Verdict', sigil: 'Sigil', beat: 'Sentence', win: 'Court held', trial: 'Trial', scales: 'Level' },
+  score: { early: 'Decisive', hit: '', parry: 'Parry', perfect: 'Perfect parry', broken: 'Guard broken', clutch: 'Buzzer clutch', outcome: 'Verdict', sigil: 'Sigil', beat: 'Sentence', win: 'Court held', trial: 'Trial', scales: 'Level', thrust: 'Lance', acclaim: 'Acclaim' },
 }

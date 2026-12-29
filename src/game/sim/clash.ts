@@ -1,9 +1,9 @@
 import type { Bus } from './bus'
 import { STEP } from './clock'
-import { ARENA, FIRE_AT, FIRE_FROM, FIRE_WARN, PATTERNS, POSTURE, SHAPES, type AttackKind, type Court, type Edict, type Outcome, type RelicId } from './data'
+import { ARENA, CUTS, FIRE_AT, FIRE_FROM, FIRE_WARN, MOVES, PATTERNS, POSTURE, SHAPES, type AttackKind, type Court, type Edict, type Outcome, type RelicId } from './data'
 
 /** What the player holds (move) and pressed since the last step (the rest). x right, z towards the camera. */
-export interface ClashInput { x: number; z: number; cleave?: boolean; parry?: boolean; dash?: boolean; relic?: number }
+export interface ClashInput { x: number; z: number; cleave?: boolean; parry?: boolean; dash?: boolean; /** the attack is held down */ hold?: boolean; dance?: boolean; relic?: number; /** a finger or the mouse moved the lance by this much (metres on the opponent) */ aim?: { x: number; y: number } }
 
 export type MarkShape =
   | { form: 'disc'; r: number }
@@ -20,8 +20,8 @@ export interface Mark {
 export interface Shot { id: number; x: number; z: number; vx: number; vz: number; back: boolean }
 export interface Patch { id: number; x: number; z: number; r: number; left: number; long: number; power: number }
 
-type ChampionState = 'idle' | 'windup' | 'leap' | 'run' | 'recover' | 'reel' | 'broken'
-type RulerState = 'free' | 'swing' | 'parry' | 'dash' | 'hurt' | 'down'
+type ChampionState = 'idle' | 'windup' | 'leap' | 'run' | 'recover' | 'reel' | 'tumble' | 'broken'
+type RulerState = 'free' | 'swing' | 'parry' | 'dash' | 'hurt' | 'down' | 'charge' | 'heavy' | 'dance'
 
 const SWING = [{ hit: 0.1, long: 0.32, power: 5 }, { hit: 0.1, long: 0.32, power: 5 }, { hit: 0.15, long: 0.44, power: 10 }] as const
 const PARRY_WINDOW = 0.26
@@ -43,7 +43,7 @@ export class Clash {
   hitstop = 0
   /** Seconds the Regent's drag still slows the world. */
   drag = 0
-  readonly ruler = { x: 0, z: 2.4, yaw: Math.PI, vx: 0, vz: 0, state: 'free' as RulerState, t: 0, combo: 0, safe: 0, cool: 0, moving: 0 }
+  readonly ruler = { x: 0, z: 2.4, yaw: Math.PI, vx: 0, vz: 0, state: 'free' as RulerState, t: 0, combo: 0, safe: 0, cool: 0, moving: 0, /** the heavy blow: seconds it has been gathered */ held: 0, /** hits in a row without being hit */ glow: 0, /** cuts of the dance that have landed */ cut: 0 }
   readonly champion = { x: 0, z: -1.6, y: 0, yaw: 0, state: 'idle' as ChampionState, t: 0, long: 1, kind: 'sweep' as AttackKind, side: 1 as 1 | -1, moving: 0, posture: 0, breaks: 0 }
   readonly marks: Mark[] = []
   readonly shots: Shot[] = []
@@ -59,6 +59,8 @@ export class Clash {
   private to = { x: 0, z: 0 }
   private combo = 0
   private struck = false
+  /** How long the attack has been held; how the dance began; which way he is hurled. */
+  private grip = 0; private full = false; private readonly lead = { a: 0, d: 0 }; private readonly kick = { x: 0, z: 0 }
   private ran = false
   private burn = 0
   private trail = 0
@@ -72,6 +74,8 @@ export class Clash {
 
   has(id: RelicId): boolean { return this.relics.includes(id) }
   get parryWindow(): number { return PARRY_WINDOW * (this.has('seal') ? 1.6 : 1) }
+  /** How far the heavy blow is gathered, 0..1. */
+  get gathered(): number { return this.ruler.state === 'charge' ? Math.min(1, this.ruler.held / MOVES.heavy.full) : 0 }
   get dashCool(): number { return DASH_COOL * (this.edict.dash ?? 1) }
   get burning(): boolean { return this.court === 3 && this.time >= FIRE_AT }
   get outcome(): Outcome {
@@ -85,6 +89,8 @@ export class Clash {
       if (input[verb]) this.buffer[verb] = BUFFER[verb]
       else this.buffer[verb] = Math.max(0, this.buffer[verb] - STEP)
     }
+    this.grip = input.hold ? this.grip + STEP : 0
+    if (input.dance) this.beginDance()
     if (input.relic !== undefined) this.fire(input.relic)
     if (this.hitstop > 0) { this.hitstop -= STEP; return }
     const dt = this.drag > 0 ? STEP * 0.5 : STEP
@@ -124,10 +130,23 @@ export class Clash {
       const s = SWING[r.combo]!
       if (!this.struck && r.t >= s.hit) { this.struck = true; this.cleave(s.power, r.combo === 2) }
       r.vx *= 0.8; r.vz *= 0.8
-      if (r.t >= s.long) { r.state = 'free'; r.t = 0 }
+      if (r.t >= s.long) { r.state = 'free'; r.t = 0; if (this.grip >= MOVES.heavy.grip) this.gather(s.long) }
       // A dash or a parry may break off a blow that has already landed.
       else if (this.struck && (this.buffer.dash > 0 || this.buffer.parry > 0)) { r.state = 'free'; r.t = 0 }
-    } else if (r.state === 'parry') {
+    } else if (r.state === 'charge') {
+      r.held += dt; const ease = 1 - Math.exp(-dt * 12); const v = WALK * MOVES.heavy.walk; r.vx += (ix * v - r.vx) * ease; r.vz += (iz * v - r.vz) * ease; r.yaw = toward(r.yaw, facing, dt * 9)
+      if (!this.full && r.held >= MOVES.heavy.full) { this.full = true; this.bus.emit('charged', {}) }
+      if (this.buffer.dash > 0 || this.buffer.parry > 0) { r.state = 'free'; r.t = 0; this.grip = 0 }
+      else if (!input.hold) {
+        r.state = r.held >= MOVES.heavy.least ? 'heavy' : 'free'; r.t = 0; this.struck = false
+        if (r.state === 'heavy') { r.yaw = near < 5 ? facing : r.yaw; const lunge = Math.max(0, Math.min(11, (near - 1.4) * 8)); r.vx = Math.sin(r.yaw) * lunge; r.vz = Math.cos(r.yaw) * lunge; this.bus.emit('swing', { combo: 2 }) }
+      }
+    } else if (r.state === 'heavy') {
+      if (!this.struck && r.t >= MOVES.heavy.hit) { this.struck = true; this.smite(Math.min(1, r.held / MOVES.heavy.full)) }
+      r.vx *= 0.86; r.vz *= 0.86
+      if (r.t >= MOVES.heavy.long) { r.state = 'free'; r.t = 0; this.grip = 0 }
+    } else if (r.state === 'dance') this.dancing()
+    else if (r.state === 'parry') {
       r.vx *= 0.7; r.vz *= 0.7
       if (r.t > this.parryWindow + 0.16) { r.state = 'free'; r.t = 0 }
     }
@@ -157,18 +176,53 @@ export class Clash {
         r.state = 'swing'; r.t = 0; r.combo = this.combo; this.struck = false
         if (near < 4.2) { r.yaw = facing; const lunge = Math.max(0, Math.min(6.5, (near - 1.5) * 7)); r.vx = Math.sin(facing) * lunge; r.vz = Math.cos(facing) * lunge }
         this.bus.emit('swing', { combo: r.combo })
-      }
+      } else if (this.grip >= MOVES.heavy.grip) this.gather(MOVES.heavy.grip)
     }
-    r.x += r.vx * dt; r.z += r.vz * dt
+    if (r.state !== 'dance') { r.x += r.vx * dt; r.z += r.vz * dt }
     r.moving = Math.hypot(r.vx, r.vz)
+  }
+
+  /** The blade goes back for the heavy blow; what was held already counts. */
+  private gather(held: number): void { const r = this.ruler; r.state = 'charge'; r.t = 0; r.held = held; this.full = false; this.bus.emit('charging', {}) }
+  private chain(n: number): void { const r = this.ruler; const to = Math.min(MOVES.dance.dots, n); if (to === r.glow) return; r.glow = to; this.bus.emit('glow', { n: to }) }
+  private smite(k: number): void {
+    const r = this.ruler; const c = this.champion; const H = MOVES.heavy; const d = Math.hypot(c.x - r.x, c.z - r.z); const hit = d <= H.reach && c.y <= 1.2 && Math.abs(angle(Math.atan2(c.x - r.x, c.z - r.z) - r.yaw)) <= 1.2
+    this.bus.emit('heavy', { k, hit, x: hit ? c.x : r.x + Math.sin(r.yaw) * 1.8, z: hit ? c.z : r.z + Math.cos(r.yaw) * 1.8 }); if (!hit) return
+    const weak = c.state === 'reel' || c.state === 'broken' || c.state === 'tumble'; this.hits++; this.hitstop = 0.06 + 0.09 * k; this.chain(r.glow + 1)
+    this.bus.emit('hit', { x: c.x, z: c.z, heavy: true, bonus: c.state === 'broken' })
+    this.press((H.power[0] + (H.power[1] - H.power[0]) * k ** 1.2) * this.might * (weak ? 1.5 : 1)); if (k >= H.strong) this.hurl()
+  }
+  private get might(): number { return (this.edict.cleave ?? 1) * (this.has('whetstone') ? 1.3 : 1) }
+  /** Off his feet and round about, away from the ruler; whatever he was about to do is off. */
+  private hurl(): void {
+    const r = this.ruler; const c = this.champion; if (this.stateNow() === 'broken') return
+    const d = Math.hypot(c.x - r.x, c.z - r.z) || 1; this.kick.x = (c.x - r.x) / d; this.kick.z = (c.z - r.z) / d; c.y = 0; this.drop(); this.setChampion('tumble', MOVES.tumble.long); this.bus.emit('tumble', { x: c.x, z: c.z })
+  }
+  private beginDance(): void {
+    const r = this.ruler; const c = this.champion; const D = MOVES.dance
+    if (r.glow < D.dots || r.state === 'down' || r.state === 'hurt' || r.state === 'dance') { this.bus.emit('refused', { what: 'dance' }); return }
+    this.lead.a = Math.atan2(r.x - c.x, r.z - c.z); this.lead.d = Math.hypot(r.x - c.x, r.z - c.z)
+    r.state = 'dance'; r.t = 0; r.cut = 0; r.vx = r.vz = 0; r.safe = CUTS.at(-1)! + D.out + 0.8; this.chain(0); c.y = 0
+    this.buffer.cleave = this.buffer.parry = this.buffer.dash = 0; this.drop(); if (c.state !== 'broken') this.setChampion('reel', CUTS.at(-1)! + 0.2); this.bus.emit('dance', {})
+  }
+  /** Round him in leaps of two fifths of a circle, a cut at the end of each; the last from the front. */
+  private dancing(): void {
+    const r = this.ruler; const c = this.champion; const D = MOVES.dance; const i = Math.min(r.cut, D.cuts - 1); const from = i ? CUTS[i - 1]! : 0; const k = Math.min(1, (r.t - from) / ((CUTS[i]! - from) * 0.8)); const e = r.cut >= D.cuts ? 1 : 1 - (1 - Math.max(0, k)) ** 2.4
+    const side = (n: number): number => this.lead.a + n * D.turn; const a = side(i - 1) + (i ? D.turn : 0) * e; const at = i ? a : this.lead.a; const far = i ? D.r + Math.sin(e * Math.PI) * 0.35 : this.lead.d + (D.r - this.lead.d) * e
+    r.x = c.x + Math.sin(at) * far; r.z = c.z + Math.cos(at) * far; r.yaw = Math.atan2(c.x - r.x, c.z - r.z)
+    if (r.cut < D.cuts && r.t >= CUTS[r.cut]!) {
+      const last = r.cut === D.cuts - 1; const index = r.cut++; this.hits++; this.hitstop = last ? 0.13 : 0.02
+      this.bus.emit('cut', { index, last, x: c.x, z: c.z, yaw: r.yaw }); this.bus.emit('hit', { x: c.x, z: c.z, heavy: last, bonus: c.state === 'broken' }); this.press((last ? D.end : D.power) * this.might); if (last) this.hurl()
+    }
+    if (r.t >= CUTS.at(-1)! + D.out) { r.state = 'free'; r.t = 0; r.safe = 0.35; this.grip = 0 }
   }
 
   private cleave(power: number, heavy: boolean): void {
     const r = this.ruler; const c = this.champion
     const d = Math.hypot(c.x - r.x, c.z - r.z)
     if (d > REACH || c.y > 1 || Math.abs(angle(Math.atan2(c.x - r.x, c.z - r.z) - r.yaw)) > 1.35) return
-    const weak = c.state === 'reel' || c.state === 'broken'
-    const p = power * (this.edict.cleave ?? 1) * (this.has('whetstone') ? 1.3 : 1) * (weak ? 1.5 : 1)
+    const weak = c.state === 'reel' || c.state === 'broken' || c.state === 'tumble'
+    const p = power * this.might * (weak ? 1.5 : 1); this.chain(this.ruler.glow + 1)
     this.hits++
     this.hitstop = heavy ? 0.06 : 0.04
     this.bus.emit('hit', { x: c.x, z: c.z, heavy, bonus: c.state === 'broken' })
@@ -195,7 +249,7 @@ export class Clash {
     if (r.safe > 0 || r.state === 'down') return
     const real = Math.round(damage * (this.edict.taken ?? 1))
     this.hp = Math.max(0, this.hp - real)
-    this.hurtTotal += real
+    this.hurtTotal += real; this.chain(0); this.grip = 0
     this.hitstop = 0.07
     this.bus.emit('hurt', { x: r.x, z: r.z, damage: real, fromX, fromZ })
     if (this.hp <= 0) {
@@ -349,7 +403,10 @@ export class Clash {
         this.hurt(SHAPES.charge.damage, c.x, c.z, 8)
       }
       if (k >= 1) this.setChampion('recover', SHAPES.charge.recover)
+    } else if (c.state === 'tumble' && c.t < c.long) {
+      const k = c.t / c.long; const v = (MOVES.tumble.far / c.long) * 2 * (1 - k); c.x += this.kick.x * v * dt; c.z += this.kick.z * v * dt; c.y = Math.sin(k * Math.PI) * 0.38
     } else if (c.t >= c.long) {
+      c.y = 0
       if (c.state === 'broken') c.posture = this.max * 0.45
       this.setChampion('idle', 1)
     }
@@ -450,7 +507,7 @@ export class Clash {
   private apart(): void {
     const r = this.ruler; const c = this.champion
     const dx = r.x - c.x; const dz = r.z - c.z; const d = Math.hypot(dx, dz) || 0.001
-    if (d < 1.15 && c.y < 0.6 && c.state !== 'run' && r.state !== 'dash') { r.x = c.x + (dx / d) * 1.15; r.z = c.z + (dz / d) * 1.15 }
+    if (d < 1.15 && c.y < 0.6 && c.state !== 'run' && r.state !== 'dash' && r.state !== 'dance') { r.x = c.x + (dx / d) * 1.15; r.z = c.z + (dz / d) * 1.15 }
     for (const q of [r, c]) { const l = Math.hypot(q.x, q.z); if (l > ARENA) { q.x *= ARENA / l; q.z *= ARENA / l } }
   }
 }

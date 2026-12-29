@@ -1,5 +1,6 @@
 import type { Clash, ClashInput } from './clash'
-import { SHAPES } from './data'
+import { MOVES, SHAPES, VOWS } from './data'
+import type { Joust } from './joust'
 import type { Reign } from './reign'
 import type { Scales } from './scales'
 import type { Trial, TrialInput } from './trial'
@@ -10,6 +11,7 @@ export interface Taste { skill: number; decree: number; mercy: boolean; relics?:
 const fight = (c: Clash, skill: number, dice: () => number, memo: Map<number, boolean>): ClashInput => {
   const r = c.ruler; const e = c.champion
   const dx = e.x - r.x; const dz = e.z - r.z; const d = Math.hypot(dx, dz) || 1
+  if (skill > 0.6 && r.glow >= MOVES.dance.dots && e.state !== 'broken' && r.state !== 'hurt') return { x: 0, z: 0, dance: true }
   const sees = (id: number): boolean => { if (!memo.has(id)) memo.set(id, dice() < skill); return memo.get(id)! }
   for (const m of c.marks) {
     const left = m.long - m.t
@@ -25,6 +27,15 @@ const fight = (c: Clash, skill: number, dice: () => number, memo: Map<number, bo
   for (const s of c.shots) if (!s.back && Math.hypot(s.x - r.x, s.z - r.z) < 1.3 && sees(s.id)) return { x: 0, z: 0, parry: true }
   if (d > 2.3) return { x: dx / d, z: dz / d }
   return { x: 0, z: 0, cleave: dice() < 0.15 + skill * 0.5 }
+}
+
+/** In the lists: the point follows the opening as well as the hand can, the spurs early, the shield or the lean in time. */
+const tilt = (j: Joust, skill: number, dice: () => number, memo: Map<number, boolean>): ClashInput => {
+  const out: ClashInput = { x: 0, z: 0 }; const id = 1000 + j.pass * 10; const sees = (k: number): boolean => { if (!memo.has(id + k)) memo.set(id + k, dice() < skill); return memo.get(id + k)! }
+  if (skill > 0.05) { const dx = j.opening.x - j.aim.x; const dy = j.opening.y - j.aim.y; const g = 2 + skill * 5; const off = sees(1) ? 0 : 0.2; out.x = Math.max(-1, Math.min(1, (dx + off) * g)); out.z = Math.max(-1, Math.min(1, -(dy - off) * g)) }
+  if (j.ruler.spurs < Math.round(skill * 3) && j.until < 2 && dice() < 0.1) out.cleave = true
+  if (j.tell && sees(2)) { const late = j.tell.block ? 0.09 : 0.25; if (j.until < late && j.ruler.state === 'free') { if (j.tell.block) out.parry = true; else out.dash = true } }
+  return out
 }
 
 /** Trials without dice: good eyes and quick feet by skill alone, so a reign's other dice stay as they are. */
@@ -55,6 +66,9 @@ export const playStep = (reign: Reign, taste: Taste, dice: () => number, memo: M
     const i = reign.beats.findIndex(b => b === null)
     if (i >= 0 && i < (taste.strikes ?? 3) && Math.abs(left - [7.2, 4.2, 1.3][i]!) < 0.02) reign.strike(taste.mercy)
   }
+  if (reign.phase === 'P5_CORONATION' && reign.acclaim) { const c = reign.acclaim.calls.find(q => q.grade === null); const late = (1 - taste.skill) * 0.4; reign.step({ x: 0, z: 0, ...(c && taste.skill > 0.05 && reign.acclaim.time >= c.at + late - 0.01 && { call: c.side }) }); return }
+  if (reign.phase === 'OATH' && taste.skill > 0.3 && VOWS.some(v => Math.abs(reign.clock.elapsed - v) < 0.009)) reign.vow()
+  if (reign.phase === 'P2_CLASH' && reign.joust) { reign.step(tilt(reign.joust, taste.skill, dice, memo)); return }
   if (reign.phase === 'P3_VERDICT' && reign.scales) { reign.step({ x: balance(reign.scales, taste.skill), z: 0 }); return }
   reign.step(reign.clash && reign.phase === 'P2_CLASH' ? fight(reign.clash, taste.skill, dice, memo) : undefined)
 }

@@ -1,16 +1,18 @@
 import { Color, DirectionalLight, DynamicDrawUsage, Fog, HemisphereLight, InstancedMesh, Matrix4, Object3D, PCFShadowMap, PointLight, Quaternion, Scene, Vector3, Euler, BufferAttribute, type Bone, type BufferGeometry } from 'three'
 import { Effects } from '../fx/effects'
 import type { Bus, Phase } from '../sim/bus'
-import { ARENA, BEATS, BEAT_PERFECT, FIRE_FROM, SHAPES } from '../sim/data'
+import type { Clash } from '../sim/clash'
+import { CUTS, ARENA, BEATS, BEAT_PERFECT, FIRE_FROM, SHAPES, type Court } from '../sim/data'
 import type { Reign } from '../sim/reign'
 import { Glory } from '../fx/glory'
 import type { Mark } from '../sim/clash'
 import { LAND, type Falling } from '../sim/trial'
 import { BESIDE, ChampionAct, Court16, Room, HOME, ROWS, ROWS_TALL, RulerAct, type Member } from './acting'
-import { Cast, type Actor } from './cast'
+import { type Shades, Cast, type Actor } from './cast'
 import { geometry, makeHall, makeWindow, seated, mood, paintMaterial, type ModelName } from './models'
 import { Body, type ClipName, long } from './motion'
 import { SCALES, ScalesAct } from './scales'
+import { Lists } from './lists'
 import { Rig, type Shot, type View } from './view'
 
 const TOP = 0.84
@@ -24,6 +26,7 @@ const LEANS = { at: new Vector3(-1.03, 2.3, -8.92), way: new Vector3(-0.13, -0.9
 const CHAMPIONS = { 1: { name: 'vance', scale: 1.62 }, 2: { name: 'gorgoroth', scale: 1.9 }, 3: { name: 'regent', scale: 1.74 } } as const
 const BRAZIERS: [number, number][] = [[-5.5, -4.7], [5.5, -4.7], [-6, 5.4], [6, 5.4]]
 const GOLD = ['#ffd45e', '#ffb02e', '#fff0b0']; const STONE = ['#8d8279', '#6d635c', '#a59a90']
+const SHADOW = ['#a88bff', '#6d4bd8', '#2a1458', '#e6dbff']
 
 export class Stage {
   readonly scene = new Scene(); readonly rig = new Rig(); fx!: Effects
@@ -37,9 +40,11 @@ export class Stage {
   private upright = false; private hunt = 0; private trail = 0
   /** In the search for traitors: who is looked at. */
   aimed = -1
-  private readonly thrown: { on: boolean; p: Vector3; v: Vector3; spin: number; turn: number }[] = []
+  private readonly thrown: { on: boolean; p: Vector3; v: Vector3; spin: number; turn: number; call: number }[] = []
   onStep: (who: 'ruler' | 'champion', speed: number) => void = () => {}
   onSplat: () => void = () => {}
+  /** The duel on horseback, outside the gate. */
+  lists!: Lists; private readonly indoors: Object3D[] = []
 
   constructor(readonly view: View, private readonly get: () => Reign) {}
 
@@ -54,18 +59,19 @@ export class Stage {
     s.add(this.hemi, this.sun, this.sun.target, this.glass, this.glass.target)
     for (const [x, z] of low ? BRAZIERS.slice(0, 2) : BRAZIERS) { const l = new PointLight('#ff9238', 34, 13, 1.7); l.position.set(x * 0.93, 2.3, z); this.fires.push(l); s.add(l) }
     yield
-    const hall = makeHall(); this.hallBones = hall.bones; s.add(hall.mesh); const glass = makeWindow(this.view.renderer.capabilities.getMaxAnisotropy()); if (glass) s.add(glass)
+    const hall = makeHall(); this.hallBones = hall.bones; s.add(hall.mesh); this.indoors.push(hall.mesh); const glass = makeWindow(this.view.renderer.capabilities.getMaxAnisotropy()); if (glass) { s.add(glass); this.indoors.push(glass) }
     const many = (name: ModelName, list: Matrix4[], o: Parameters<typeof paintMaterial>[0] = {}): InstancedMesh => { const m = new InstancedMesh(geometry(name), paintMaterial(o), list.length); list.forEach((q, i) => m.setMatrixAt(i, q)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; s.add(m); return m }
     const place = (x: number, y: number, z: number, ry = 0, k = 1): Matrix4 => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(0, ry, 0)), new Vector3(k, k, k))
     yield
-    this.cast = new Cast(s, 24); this.ruler = this.cast.solo('ruler', 1.5, true); this.act = new RulerAct(this.ruler.body); this.lapless = this.ruler.mesh.geometry.getAttribute('position') as BufferAttribute; this.lap = seated('ruler')
+    this.cast = new Cast(s, 28); this.ruler = this.cast.solo('ruler', 1.5, true); this.shades = this.cast.shades('ruler', 4); this.act = new RulerAct(this.ruler.body); this.lapless = this.ruler.mesh.geometry.getAttribute('position') as BufferAttribute; this.lap = seated('ruler')
     for (const [k, v] of Object.entries(CHAMPIONS)) { const f = this.cast.solo(v.name, v.scale, v.name === 'regent'); f.mesh.visible = false; const c = Number(k) as 1 | 2 | 3; this.champs.set(c, { ...f, act: new ChampionAct(f.body, c) }); yield }
+    this.lists = new Lists(s, this.cast, this.view, this.rig, () => this.fx); yield* this.lists.build(this.ruler, new Map([...this.champs].map(([k, f]) => [k, { ...f, name: CHAMPIONS[k as 1 | 2 | 3].name }])), low)
     this.scales = new ScalesAct(s); yield
     this.glory = new Glory(s, low); yield* this.seatCrowd(low)
     for (let i = 0; i < 6; i++) { const g = hall.bones[`r${i}`]!; g.scale.setScalar(0); this.rubble.push({ g, on: false, y: 0, v: 0, court: i < 3 ? 2 : 3 }) }
     this.coins = many('coin', Array.from({ length: 60 }, () => place(0, -5, 0)), { glow: 0.3 }); this.fruit = many('tomato', Array.from({ length: 14 }, () => place(0, -5, 0)))
     for (const m of [this.coins, this.fruit]) m.instanceMatrix.setUsage(DynamicDrawUsage)
-    for (let i = 0; i < 74; i++) this.thrown.push({ on: false, p: new Vector3(0, -5, 0), v: new Vector3(), spin: 0, turn: 0 })
+    for (let i = 0; i < 74; i++) this.thrown.push({ on: false, p: new Vector3(0, -5, 0), v: new Vector3(), spin: 0, turn: 0, call: -1 })
     this.fx = new Effects(s); if (low) this.fx.bits.share = 0.5
     yield
   }
@@ -76,10 +82,10 @@ export class Stage {
     for (const [name, side, size] of [['knight', -1, 1.42], ['fiend', 1, 1.5]] as const) {
       const folk: Member[] = []; const near = this.cast.troupe(name, this.nearMost); const far = this.cast.troupe(`${name}-far` as ModelName, n)
       HOME.slice(0, n).forEach(([x, z], i) => { const b = new Body(size * (0.96 + ((i * 7) % 5) * 0.02), name === 'knight'); b.x = x * side; b.z = z + (side > 0 ? 0.12 : 0); const home = Math.atan2(-b.x, -0.6 - b.z); b.yaw = home; const m: Member = { body: b, side, home, at: [b.x, b.z], left: 0, seed: ((i * 37 + (side > 0 ? 11 : 0)) % 17) / 17, row: this.cast.seat(), temper: ((i * 53 + (side > 0 ? 29 : 0)) % 31) / 31, burst: 0, threw: true }; folk.push(m); this.court.add(m) })
-      this.crowd.push({ near, far, folk }); yield
+      this.crowd.push({ near, far, folk }); this.indoors.push(near.mesh, far.mesh); yield
     }
     this.court.cut()
-    this.court.onThrow = from => { const q = this.thrown[60 + (this.hopes++ % 14)]!; const to = new Vector3((Math.random() - 0.5) * 1.5, 1.9 + Math.random() * 1.2, -8.2); const T = 0.95; q.on = true; q.p.copy(from); q.v.subVectors(to, from).divideScalar(T); q.v.y += 0.5 * 9.8 * T; q.spin = 8 }
+    this.court.onThrow = from => { const q = this.thrown[60 + (this.hopes++ % 14)]!; const to = new Vector3((Math.random() - 0.5) * 1.5, 1.9 + Math.random() * 1.2, -8.2); const T = 0.95; q.on = true; q.p.copy(from); q.v.subVectors(to, from).divideScalar(T); q.v.y += 0.5 * 9.8 * T; q.spin = 8; q.call = -1 }
   }
 
   /** Every shader is built behind the loader, one thing at a time, also for what is not on stage yet. */
@@ -101,6 +107,8 @@ export class Stage {
 
   bind(bus: Bus): void {
     const fx = (): Effects => this.fx; const r = (): Reign => this.get(); const jolt = (a: number, b: number): void => this.rig.jolt(a, b); const flash = this.view.look
+    // On horseback the lists show what happens (lists.ts); the hall's own effects are for the sword.
+    const afoot: Bus['on'] = (k, f) => bus.on(k, e => { if (!r().joust) f(e) }); this.lists.bind(bus, () => r().joust, (who, c, k) => this.flash(who === 'ruler' ? this.ruler : this.champ, c, k))
     bus.on('phase', e => {
       this.phase = e.phase; this.phaseT = 0; this.cut = true; this.point = 0; this.strikeT = 9
       if (e.phase === 'P0_DECREE') { this.blaze = 0; this.wipeIn = 1; for (const q of this.rubble) { q.on = q.court <= e.court && e.court > 1; q.y = 0; q.g.position.y = 0; q.g.scale.setScalar(q.on ? 1 : 0) } }
@@ -108,7 +116,7 @@ export class Stage {
       this.air.clear(); for (const q of this.thrown) { q.on = false; q.p.y = -5 }
       this.court.orders = null; if (e.phase === 'P5_CORONATION') { const n = this.court.folk.length / 2; this.court.stand([...BESIDE.slice(0, n).map(([x, z]): [number, number] => [-x, z]), ...BESIDE.slice(0, n)], [0, -4.6]) } else this.court.stand(null, 0)
       if (e.phase === 'P1_SATCHEL') { this.lidOpen = 0.02; this.lidV = 7 }
-      if (e.phase === 'P2_CLASH') { flash.flash.value = 0.25; fx().bits.burst(26, 0, 0.2, 2.4, STONE, 0.8, { speed: 5, size: 0.07 }) }
+      if (e.phase === 'P2_CLASH' && r().joust) flash.flash.value = 0.3; else if (e.phase === 'P2_CLASH') { flash.flash.value = 0.25; fx().bits.burst(26, 0, 0.2, 2.4, STONE, 0.8, { speed: 5, size: 0.07 }) }
       if (e.phase === 'P3_VERDICT') this.scales.begin()
       if (e.phase === 'P3_VERDICT') { jolt(0.45, 0.6); this.crack() }
     })
@@ -130,32 +138,52 @@ export class Stage {
     bus.on('pick', () => { this.point = 1; jolt(0.05, 0.12) })
     bus.on('seal', () => { this.point = 1; jolt(0.3, 0.3); fx().bits.burst(24, 0, 2.6, -8.1, GOLD, 1.8, { speed: 4 }) })
     bus.on('relic', e => { if (e.on) fx().bits.burst(12, 2.45, 1.7, -7.5, GOLD, 1.8, { speed: 2.6, up: 2.4 }) })
-    bus.on('swing', e => { const q = r().clash!.ruler; fx().slash(q.x, e.combo === 2 ? 1.25 : 1.0, q.z, q.yaw, e.combo === 2 ? 2.9 : 2.5, e.combo === 1 ? -1 : 1, e.combo === 2 ? 0.75 : 1.35, e.combo === 2 ? 1.1 : e.combo === 1 ? -0.16 : 0.2, '#ffb43a', 0.24) })
-    bus.on('hit', e => { const q = r().clash!.ruler; const x = (e.x * 2 + q.x) / 3; const z = (e.z * 2 + q.z) / 3; fx().bits.burst(e.heavy ? 26 : 14, x, 1.15, z, ['#ffcf5a', '#ff9a2e', '#fff3c4'], 2.2, { speed: e.heavy ? 8 : 6 }); jolt(e.heavy ? 0.24 : 0.14, 0.16); this.flash(this.champ, '#ffdf9e', 0.5) })
-    bus.on('parried', e => { fx().ring(e.x, 0.02, e.z, 3.2, 0.42, '#ffd45e'); fx().bits.burst(e.perfect ? 46 : 30, e.x, 1.25, e.z, GOLD, 2.6, { speed: 9, long: 0.5 }); jolt(0.3, 0.22); this.rig.punch(-3); flash.flash.value = e.perfect ? 0.22 : 0.12; this.flash(this.ruler, '#ffe28a', 0.8) })
-    bus.on('hurt', e => { fx().bits.burst(18, e.x, 1.1, e.z, ['#c22f2f', '#ff5b3a'], 1.4, { speed: 5 }); jolt(0.36, 0.28); flash.red.value = 1; flash.grey.value = Math.max(flash.grey.value, 0.55); this.flash(this.ruler, '#ff4a34', 0.9) })
-    bus.on('dash', e => { const q = r().clash!.ruler; fx().bits.burst(14, q.x, 0.15, q.z, STONE, 0.9, { speed: 3, up: 1, long: 0.45, size: 0.07 }); void e })
-    bus.on('land', e => { if (e.kind === 'slam' || e.kind === 'sigils') { fx().ring(e.x, 0.01, e.z, e.kind === 'slam' ? 3.6 : 1.9, 0.5, e.kind === 'slam' ? '#e8d3ac' : '#ff9a3c'); fx().bits.burst(e.kind === 'slam' ? 34 : 16, e.x, 0.2, e.z, e.kind === 'slam' ? STONE : ['#ff8c24', '#ffd45e'], e.kind === 'slam' ? 0.9 : 2, { speed: 6, up: 4, size: 0.09 }); jolt(e.kind === 'slam' ? 0.4 : 0.12, 0.35) } if (e.kind === 'sweep' || e.kind === 'pendulum') { const c = r().clash!.champion; const s = SHAPES[e.kind]; this.strikeT = 0; this.sweepSide = c.side; fx().slash(c.x, 1.1, c.z, c.yaw, s.reach * 1.02, -c.side, s.half, 0, this.get().court === 3 ? '#e0a5ff' : '#ff8a4a', 0.28); jolt(0.1, 0.14) } })
-    bus.on('broken', e => { fx().ring(e.x, 0.02, e.z, 4.4, 0.6, '#fff0c0'); fx().bits.burst(60, e.x, 1.6, e.z, [...GOLD, '#cdd5e2'], 2.2, { speed: 9, up: 3, long: 0.9, size: 0.08 }); jolt(0.42, 0.4); flash.flash.value = 0.3 })
-    bus.on('down', e => { fx().ring(e.x, 0.02, e.z, 3, 0.6, '#c22f2f'); jolt(0.5, 0.5); flash.red.value = 1.3; flash.grey.value = 1 })
+    afoot('swing', e => { const q = r().clash!.ruler; fx().slash(q.x, e.combo === 2 ? 1.25 : 1.0, q.z, q.yaw, e.combo === 2 ? 2.9 : 2.5, e.combo === 1 ? -1 : 1, e.combo === 2 ? 0.75 : 1.35, e.combo === 2 ? 1.1 : e.combo === 1 ? -0.16 : 0.2, '#ffb43a', 0.24) })
+    afoot('hit', e => { const q = r().clash!.ruler; const x = (e.x * 2 + q.x) / 3; const z = (e.z * 2 + q.z) / 3; fx().bits.burst(e.heavy ? 26 : 14, x, 1.15, z, ['#ffcf5a', '#ff9a2e', '#fff3c4'], 2.2, { speed: e.heavy ? 8 : 6 }); jolt(e.heavy ? 0.24 : 0.14, 0.16); this.flash(this.champ, '#ffdf9e', 0.5) })
+    afoot('parried', e => { fx().ring(e.x, 0.02, e.z, 3.2, 0.42, '#ffd45e'); fx().bits.burst(e.perfect ? 46 : 30, e.x, 1.25, e.z, GOLD, 2.6, { speed: 9, long: 0.5 }); jolt(0.3, 0.22); this.rig.punch(-3); flash.flash.value = e.perfect ? 0.22 : 0.12; this.flash(this.ruler, '#ffe28a', 0.8) })
+    afoot('hurt', e => { fx().bits.burst(18, e.x, 1.1, e.z, ['#c22f2f', '#ff5b3a'], 1.4, { speed: 5 }); jolt(0.36, 0.28); flash.red.value = 1; flash.grey.value = Math.max(flash.grey.value, 0.55); this.flash(this.ruler, '#ff4a34', 0.9) })
+    // The heavy blow and the dance of the sword.
+    afoot('charged', () => { const q = r().clash!.ruler; fx().ring(q.x, 0.02, q.z, 1.9, 0.35, '#ffd45e'); fx().bits.burst(26, q.x, 1.9, q.z, GOLD, 2.6, { up: 3, speed: 3.5 }); this.flash(this.ruler, '#ffe28a', 0.7); jolt(0.1, 0.15) })
+    afoot('heavy', e => { const q = r().clash!.ruler; const k = e.k; fx().slash(q.x, 1.3, q.z, q.yaw, 2.7 + k * 0.9, 1, 1.25, 1.1, k > 0.95 ? '#ffd45e' : '#ff9a2e', 0.3); if (!e.hit) { fx().bits.burst(14, e.x, 0.15, e.z, STONE, 0.9, { speed: 4, up: 2.5 }); jolt(0.12, 0.2); return } fx().bits.burst(Math.round(24 + 50 * k), e.x, 1.2, e.z, [...GOLD, '#ff9a2e'], 2.5, { speed: 6 + 5 * k, up: 3, long: 0.7 }); fx().ring(e.x, 0.02, e.z, 2.2 + 2.4 * k, 0.45, '#ffb43a'); jolt(0.24 + 0.3 * k, 0.3); this.rig.punch(-2 - 3 * k); flash.flash.value = 0.08 + 0.16 * k })
+    afoot('tumble', e => { fx().bits.burst(24, e.x, 0.25, e.z, STONE, 0.9, { speed: 5, up: 3.5, size: 0.09 }); this.court.burst('cheer', his() ? -his() : 0, 0.7) })
+    afoot('dance', () => { const q = r().clash!.ruler; this.flash(this.ruler, '#2a1458', 1); fx().ring(q.x, 0.02, q.z, 2.6, 0.4, '#a88bff'); fx().bits.burst(34, q.x, 1, q.z, SHADOW, 1.8, { speed: 5, up: 3, long: 0.7 }); flash.grey.value = Math.max(flash.grey.value, 0.45); this.rig.punch(-3) })
+    afoot('cut', e => {
+      const i = e.index; this.flash(this.ruler, '#2a1458', 0.9); this.flash(this.champ, i % 2 ? '#c9b4ff' : '#fff0c0', e.last ? 0.7 : 0.4)
+      fx().slash(e.x - Math.sin(e.yaw) * 0.5, 1.15 + (i % 3) * 0.16, e.z - Math.cos(e.yaw) * 0.5, e.yaw, e.last ? 3.1 : 2.3, i % 2 ? -1 : 1, e.last ? 1.4 : 1.05, [0.35, -0.5, 1.0, -0.9][i % 4]!, e.last ? '#ffd45e' : i % 2 ? '#a88bff' : '#fff3c4', e.last ? 0.34 : 0.24)
+      fx().bits.burst(e.last ? 60 : 12, e.x, 1.25, e.z, e.last ? [...GOLD, '#c9b4ff'] : i % 2 ? SHADOW : GOLD, 2.4, { speed: e.last ? 10 : 7, long: 0.5 }); for (const s of [0.25, 0.5, 0.75]) { const a = e.yaw + Math.PI - 2.513 * s; fx().bits.burst(3, e.x + Math.sin(a) * 1.5, 0.9, e.z + Math.cos(a) * 1.5, SHADOW, 1.4, { speed: 0.8, up: 0.6, g: 0.5, long: 0.38, size: 0.1 }) }
+      jolt(e.last ? 0.5 : 0.11, e.last ? 0.35 : 0.1); if (e.last) { this.rig.punch(-5); flash.flash.value = 0.26; fx().ring(e.x, 0.02, e.z, 4.6, 0.55, '#ffd45e') }
+    })
+    afoot('dash', e => { const q = r().clash!.ruler; fx().bits.burst(14, q.x, 0.15, q.z, STONE, 0.9, { speed: 3, up: 1, long: 0.45, size: 0.07 }); void e })
+    afoot('land', e => { if (e.kind === 'slam' || e.kind === 'sigils') { fx().ring(e.x, 0.01, e.z, e.kind === 'slam' ? 3.6 : 1.9, 0.5, e.kind === 'slam' ? '#e8d3ac' : '#ff9a3c'); fx().bits.burst(e.kind === 'slam' ? 34 : 16, e.x, 0.2, e.z, e.kind === 'slam' ? STONE : ['#ff8c24', '#ffd45e'], e.kind === 'slam' ? 0.9 : 2, { speed: 6, up: 4, size: 0.09 }); jolt(e.kind === 'slam' ? 0.4 : 0.12, 0.35) } if (e.kind === 'sweep' || e.kind === 'pendulum') { const c = r().clash!.champion; const s = SHAPES[e.kind]; this.strikeT = 0; this.sweepSide = c.side; fx().slash(c.x, 1.1, c.z, c.yaw, s.reach * 1.02, -c.side, s.half, 0, this.get().court === 3 ? '#e0a5ff' : '#ff8a4a', 0.28); jolt(0.1, 0.14) } })
+    afoot('broken', e => { fx().ring(e.x, 0.02, e.z, 4.4, 0.6, '#fff0c0'); fx().bits.burst(60, e.x, 1.6, e.z, [...GOLD, '#cdd5e2'], 2.2, { speed: 9, up: 3, long: 0.9, size: 0.08 }); jolt(0.42, 0.4); flash.flash.value = 0.3 })
+    afoot('down', e => { fx().ring(e.x, 0.02, e.z, 3, 0.6, '#c22f2f'); jolt(0.5, 0.5); flash.red.value = 1.3; flash.grey.value = 1 })
     // The hall takes sides: the challenger's own people groan when he is hit and roar when he hits; the others the other way round. Whoever stands near a heavy blow ducks.
     const his = (): number => [0, -1, 1, 0][r().court] ?? 0
     const near = (e: { x: number; z: number }, share: number): void => this.court.burst('duck', 0, share, e.x, e.z)
-    bus.on('hit', e => { if (!e.heavy) return; if (his()) { this.court.burst('cheer', -his(), 0.5); this.court.burst('groan', his(), 0.3) } else this.court.burst('cheer', 0, 0.4) })
-    bus.on('parried', e => { this.court.burst('clap', his() ? -his() : 0, e.perfect ? 0.8 : 0.4) })
-    bus.on('hurt', () => { if (his()) { this.court.burst('cheer', his(), 0.6); this.court.burst('groan', -his(), 0.5) } else this.court.burst('groan', 0, 0.6) })
-    bus.on('land', e => { if (e.kind === 'slam') near(e, 0.8) }); bus.on('phial', e => near(e, 0.7)); bus.on('horn', e => near(e, 0.5))
-    bus.on('broken', () => { this.court.burst('cheer', his() ? -his() : 0, 0.95); if (his()) this.court.burst('groan', his(), 0.8) })
-    bus.on('down', () => { if (his()) this.court.burst('cheer', his(), 0.95); this.court.burst('groan', his() ? -his() : 0, 0.8) })
-    bus.on('up', () => { const q = r().clash!.ruler; fx().ring(q.x, 0.02, q.z, 2.6, 0.5, '#ffd45e'); fx().bits.burst(24, q.x, 0.5, q.z, GOLD, 2, { up: 5 }) })
-    bus.on('horn', e => { for (const [i, c] of ['#ffe7ab', '#ffc44a'].entries()) fx().ring(e.x, 0.02 + i * 0.01, e.z, 5.5 - i * 1.4, 0.6 + i * 0.12, c); jolt(0.34, 0.4) })
-    bus.on('phial', e => { fx().bits.burst(40, e.x, 0.6, e.z, ['#ff8c24', '#ffd45e', '#ff5522'], 2.4, { up: 5 }); fx().ring(e.x, 0.02, e.z, 2.4, 0.4, '#ff8c24') })
-    bus.on('ignite', () => { this.blaze = 0.01; jolt(0.4, 0.5); fx().ring(0, 0.02, 0, ARENA + 0.6, 0.6, '#ff8c24') })
-    bus.on('drag', e => { this.slowed = 1.2; for (const i of [0, 1, 2]) fx().ring(e.x, 0.02 + i * 0.01, e.z, 6 - i * 1.5, 0.9 + i * 0.12, ['#d9a2ff', '#a56be0', '#e8d0ff'][i]!) })
-    bus.on('heal', () => { const c = r().clash; const p = c && this.phase === 'P2_CLASH' ? c.ruler : { x: this.ruler.body.x, z: this.ruler.body.z }; fx().bits.burst(18, p.x, 0.6, p.z, ['#9be07a', '#d8ffb0'], 1.6, { up: 3.4, speed: 1.6, g: -1, long: 0.9 }) })
+    afoot('hit', e => { if (!e.heavy) return; if (his()) { this.court.burst('cheer', -his(), 0.5); this.court.burst('groan', his(), 0.3) } else this.court.burst('cheer', 0, 0.4) })
+    afoot('parried', e => { this.court.burst('clap', his() ? -his() : 0, e.perfect ? 0.8 : 0.4) })
+    afoot('hurt', () => { if (his()) { this.court.burst('cheer', his(), 0.6); this.court.burst('groan', -his(), 0.5) } else this.court.burst('groan', 0, 0.6) })
+    afoot('land', e => { if (e.kind === 'slam') near(e, 0.8) }); afoot('phial', e => near(e, 0.7)); afoot('horn', e => near(e, 0.5))
+    afoot('broken', () => { this.court.burst('cheer', his() ? -his() : 0, 0.95); if (his()) this.court.burst('groan', his(), 0.8) })
+    afoot('down', () => { if (his()) this.court.burst('cheer', his(), 0.95); this.court.burst('groan', his() ? -his() : 0, 0.8) })
+    afoot('up', () => { const q = r().clash!.ruler; fx().ring(q.x, 0.02, q.z, 2.6, 0.5, '#ffd45e'); fx().bits.burst(24, q.x, 0.5, q.z, GOLD, 2, { up: 5 }) })
+    afoot('horn', e => { for (const [i, c] of ['#ffe7ab', '#ffc44a'].entries()) fx().ring(e.x, 0.02 + i * 0.01, e.z, 5.5 - i * 1.4, 0.6 + i * 0.12, c); jolt(0.34, 0.4) })
+    afoot('phial', e => { fx().bits.burst(40, e.x, 0.6, e.z, ['#ff8c24', '#ffd45e', '#ff5522'], 2.4, { up: 5 }); fx().ring(e.x, 0.02, e.z, 2.4, 0.4, '#ff8c24') })
+    afoot('ignite', () => { this.blaze = 0.01; jolt(0.4, 0.5); fx().ring(0, 0.02, 0, ARENA + 0.6, 0.6, '#ff8c24') })
+    afoot('drag', e => { this.slowed = 1.2; for (const i of [0, 1, 2]) fx().ring(e.x, 0.02 + i * 0.01, e.z, 6 - i * 1.5, 0.9 + i * 0.12, ['#d9a2ff', '#a56be0', '#e8d0ff'][i]!) })
+    afoot('heal', () => { const c = r().clash; const p = c && this.phase === 'P2_CLASH' ? c.ruler : { x: this.ruler.body.x, z: this.ruler.body.z }; fx().bits.burst(18, p.x, 0.6, p.z, ['#9be07a', '#d8ffb0'], 1.6, { up: 3.4, speed: 1.6, g: -1, long: 0.9 }) })
     bus.on('sigil', () => { flash.flash.value = 0.35; fx().ring(this.ruler.body.x, 0.02, this.ruler.body.z, 4, 0.7, '#ffd45e'); fx().bits.burst(50, this.ruler.body.x, 2, this.ruler.body.z, GOLD, 2.4, { up: 4 }) })
     bus.on('beat', e => { this.strikeT = 0; this.strikeMercy = e.mercy; const p = this.champ.body; if (e.grade === 'miss') { jolt(0.08, 0.2); return } fx().slash(p.x, p.y + 1.2, p.z + 0.2, Math.PI, 2.4, e.index % 2 ? -1 : 1, 1.2, e.index === 1 ? 0.5 : -0.5, e.mercy ? '#bfe0ff' : '#ff5b3a', 0.3); fx().bits.burst(e.grade === 'perfect' ? 60 : 36, p.x, p.y + 1.3, p.z, e.mercy ? ['#dff0ff', '#9cc8ff', '#ffe28a'] : GOLD, 2.4, { speed: 9 }); jolt(e.grade === 'perfect' ? 0.42 : 0.3, 0.3); flash.flash.value = e.grade === 'perfect' ? 0.16 : 0.09; this.rig.punch(-2.4); this.flash(this.champ, '#ffdf9e', 0.6) })
-    bus.on('sentence', e => { this.hopes = 0; if (e.won) { this.rain(); if (e.ending !== 'IRON_TYRANT') this.glory.begin(e.mercy) } else { if (e.ending === 'SHATTERED_CROWN') fx().bits.burst(60, 0, 2.6, -8.3, GOLD, 1.8, { up: 4, long: 1.8 }) } })
+    // The hand for whoever cheers: they roar and throw gold, the ruler turns to them. Or the hand that keeps the fruit off.
+    bus.on('call', e => {
+      const R = this.ruler.body; this.pelt.delete(e.index); this.greet = { side: e.side, t: e.grade === 'miss' ? 0 : 1 }
+      if (e.won) { if (e.grade === 'miss') { this.court.burst('groan', e.side, 0.5); return } this.court.burst('cheer', e.side, 0.95); fx().bits.burst(e.grade === 'perfect' ? 44 : 26, e.side * 2.2, 2.1, -5.4, GOLD, 2.4, { speed: 5.5, up: 4.5, long: 1.2 }); fx().ring(R.x, R.y + 0.02, R.z, e.grade === 'perfect' ? 2.6 : 1.9, 0.45, '#ffd45e'); jolt(0.1, 0.16); return }
+      const q = this.thrown.find(p => p.on && p.call === e.index); if (e.grade === 'miss') { if (q) q.call = -1; flash.red.value = 0.55; jolt(0.18, 0.2); this.court.burst('cheer', e.side, 0.6); return }
+      const x = R.x + e.side * 1.0; if (q) { q.p.set(x, 2.4, -7.5); q.v.set(e.side * (5 + Math.random() * 2), 4.5, 3.5); q.call = -1 }
+      fx().bits.burst(e.grade === 'perfect' ? 34 : 20, x, 2.4, -7.4, ['#e8553c', '#ffb09a', '#ffd45e'], 1.6, { speed: 6, size: 0.075 }); fx().slash(R.x, 2.2, -7.9, 0, 1.4, e.side, 0.9, 0.3, '#ffcf6a', 0.22); jolt(0.16, 0.16)
+    })
+    bus.on('vow', e => { flash.flash.value = e.good ? 0.2 : 0; jolt(e.good ? 0.2 : 0.06, 0.2) })
+    bus.on('sentence', e => { this.hopes = 0; this.pelt.clear(); this.greet.t = 0; if (e.won) { this.rain(); if (e.ending !== 'IRON_TYRANT') this.glory.begin(e.mercy) } else { if (e.ending === 'SHATTERED_CROWN') fx().bits.burst(60, 0, 2.6, -8.3, GOLD, 1.8, { up: 4, long: 1.8 }) } })
   }
 
   /** A slow machine: fewer sparks, and shadows drawn every second picture. */
@@ -166,12 +194,14 @@ export class Stage {
   private crack(): void { const court = this.get().court; const w = this.get().outcome; for (const q of this.rubble) if (q.court === Math.min(3, court + 1) && !q.on && w !== 'flawless') { q.on = true; q.g.scale.setScalar(1); q.y = 7 + Math.random() * 2; q.v = 0 } for (const x of [-1, 1]) this.fx.bits.burst(20, x * 6, 5.6, -2 + Math.random() * 3, STONE, 0.7, { speed: 2, up: 0, size: 0.1, long: 1.4 }) }
   /** Seated: arms on the armrests, the sword leaning beside the throne. A pointing arm leaves its rest. */
   private enthrone(b: Body): void { b.laid = LEANS; b.chair = CHAIR; b.rest[0].set(0.63, 1.86, -8.24); b.rest[1].set(-0.63, 1.86, -8.24); b.rests[0] = 1; b.rests[1] = b.clip === 'sitPoint' ? 0 : 1 }
+  /** The side the ruler has just answered; what is already flying for a call to come. */
+  private greet: { side: -1 | 1; t: number } = { side: 1, t: 0 }; private readonly pelt = new Set<number>()
   private rain(): void { for (let i = 0; i < 60; i++) { const q = this.thrown[i]!; q.on = true; q.p.set((Math.random() - 0.5) * 9, 6 + Math.random() * 9, -8 + Math.random() * 9); q.v.set(0, -1, 0); q.spin = Math.random() * 6 } }
 
   // ── one picture ──
 
   update(dt: number, draw = true): void {
-    const reign = this.get(); const clash = this.phase === 'P2_CLASH' ? reign.clash : null; const still = !!clash && clash.hitstop > 0
+    const reign = this.get(); const riding = this.phase === 'P2_CLASH' && !!reign.joust; if (riding !== this.lists.on) this.outside(riding, reign.court); const clash = this.phase === 'P2_CLASH' ? reign.clash : null; const still = !!clash && clash.hitstop > 0
     const live = still ? 0 : dt * (clash && clash.drag > 0 ? 0.5 : 1)
     this.t += dt; this.phaseT += dt; this.strikeT += live
     const look = this.view.look; const left = reign.clock.remaining
@@ -184,6 +214,7 @@ export class Stage {
     this.wipeIn = Math.max(0, this.wipeIn - dt * 1.5)
     const goingOn = this.phase === 'P5_CORONATION' && reign.sentence?.won && !reign.sentence.ending
     look.wipe.value = goingOn && left < 1.1 ? 1 - left / 1.1 : this.wipeIn > 0 && this.t > 2 ? this.wipeIn : 0
+    if (riding) { this.riding(dt, reign, late); if (draw) this.view.draw(this.scene); return }
     this.people(dt, live, reign)
     this.hall(dt, reign, late)
     const weighing = this.phase === 'P3_VERDICT' && !!reign.scales; this.scales.show(weighing); if (weighing) this.scales.update(dt, reign.scales!, this.fx)
@@ -195,6 +226,22 @@ export class Stage {
     if (draw) this.view.draw(this.scene)
   }
 
+  /** Out through the gate, or back in. */
+  private outside(on: boolean, court: Court): void {
+    this.lists.open(on, court); for (const o of this.indoors) o.visible = !on; this.scales.show(false); this.coins.visible = this.fruit.visible = false; for (const l of this.fires) l.intensity = 0
+    for (const [k, f] of this.champs) f.mesh.visible = k === court; this.ruler.mesh.visible = true
+    if (on) { const g = this.ruler.mesh.geometry; if (g.getAttribute('position') !== this.lapless) g.setAttribute('position', this.lapless) } else { this.sun.position.set(-6, 12, 9); this.sun.target.position.set(0, 0, -1); this.sun.target.updateMatrixWorld(); this.glass.intensity = 1.1; this.cut = true }
+  }
+  private riding(dt: number, reign: Reign, late: boolean): void {
+    const j = reign.joust!; for (const f of [this.ruler, this.champ]) f.flashK.value *= Math.exp(-dt * 14)
+    this.lists.update(dt, j, this.sun, this.hemi, this.glass, late); this.cast.send(); this.fx.marks([], dt, []); this.fx.update(dt * (j.until < 0 ? Math.max(0.4, j.hold) : 1)); this.fx.flames.begin(); this.fx.flames.end(); this.cut = false
+    if (this.half) this.view.renderer.shadowMap.needsUpdate = this.odd = !this.odd
+  }
+
+  private turned = 0
+  /** Sparks run to a blade that is held back for the heavy blow. */
+  private gathering(c: Clash, dt: number): void { const k = c.gathered; if (!k) return; if ((this.embers -= dt) > 0) return; this.embers = 0.05 - 0.025 * k; const a = Math.random() * 6.28; const q = c.ruler; this.fx.bits.burst(1, q.x + Math.sin(a) * 0.75, 0.5 + Math.random() * 1.5, q.z + Math.cos(a) * 0.75, k < 0.55 ? ['#fff0b0', '#ffd45e'] : k < 1 ? ['#ffb43a', '#ff8a2a'] : GOLD, 2.4, { speed: 0.3, up: 1.6 + k, g: -1, long: 0.45, size: 0.045 + 0.03 * k }) }
+  private embers = 0; private shades!: Shades; private shade = 0
   private people(dt: number, live: number, reign: Reign): void {
     const c = reign.clash; const oath = this.phase === 'OATH'; const trio = oath && this.phaseT > OATH[1] && this.phaseT < OATH[2]; for (const [k, f] of this.champs) f.mesh.visible = oath ? trio : k === reign.court && this.phase !== 'TRIAL'
     this.ruler.mesh.visible = !oath || this.phaseT > OATH[2]
@@ -215,7 +262,7 @@ export class Stage {
       const stands = reign.court === 3 || (reign.decree === 'silence' && this.phase === 'P1_SATCHEL'); const way = this.phase === 'P0_DECREE' ? Math.min(1, T / 1.9) : 1; const gait = reign.court === 2 ? 'creep' : 'swagger'
       put(E, 0, 0, 2.2 - 3.6 * way, Math.PI); eye(E, 0, 2.4, -8.4, 0.8)
       if (way < 1) { E.play(gait === 'creep' ? 'prowl' : 'stand'); C.act.walk.go(E, gait, 1.9, 0, 1, dt, v => step('champion', v)) } else if (stands) E.play(reign.court === 2 ? 'prowl' : 'stand', { fade: 0.35 }); else { const k = T - 1.9; if (this.phase === 'P0_DECREE' && k < 1.3) E.hold('kneelDown', 0.1 + k * 1.35, 0.25); else E.play('kneel', { fade: 0.3 }) }
-    } else if (this.phase === 'P2_CLASH' && c) { this.act.clash(c, live, v => step('ruler', v)); C.act.clash(c, live, v => step('champion', v)); if (cut) this.room.clear(); this.room.keep(c, R, E, live) }
+    } else if (this.phase === 'P2_CLASH' && c) { this.act.clash(c, live, v => step('ruler', v)); C.act.clash(c, live, v => step('champion', v)); if (cut) this.room.clear(); this.room.keep(c, R, E, live); this.gathering(c, live) }
     else if (this.phase === 'P3_VERDICT') {
       const o = reign.outcome; const tall = this.view.height > this.view.width; const wide = tall ? 1.45 : 2.75; const z = SCALES.z + (tall ? 1.15 : -0.35); const face = tall ? 0.95 : 0.62; put(R, -wide, 0, z, face); put(E, wide, 0, z, -face); const q = reign.scales!.tilt * 0.35; eye(R, -1, 1.75 + q, SCALES.z + 0.6); eye(E, 1, 1.75 - q, SCALES.z + 0.6, o === 'fallen' ? 0.7 : 0.4)
       if (o === 'fallen') { if (T < 3) R.play('kneel'); else if (T < 4.1) R.hold('getUp', (T - 3) * 1.9, 0.3); else R.play('spent', { fade: 0.4 }) } else if (o === 'flawless') R.play(reign.sigil === 'taken' || reign.scales!.full ? 'hail' : 'stand', { fade: 0.35 }); else R.play(reign.scales!.full ? 'hail' : T > 5 ? 'ready' : 'spent', { fade: 0.4 })
@@ -226,7 +273,7 @@ export class Stage {
       if (this.strikeT < 0.85) { const clip = this.strikeMercy ? 'cut2' : 'cut3'; R.hold(clip, Math.min(long(clip), 0.3 + this.strikeT * 1.05), 0.05) } else if (to < 1.1) R.hold('cut3', 0.12 * Math.min(1, Math.max(0, (1.1 - to) / 0.8)), 0.4); else R.play('ready', { fade: 0.35 })
       const proud = reign.outcome === 'fallen' || reign.outcome === 'cornered'; if (this.strikeT < 0.55 && reign.landed > 0) { if (proud) E.hold('reel', 0.05 + this.strikeT * 1.1, 0.06); else E.hold('kneelDown', Math.max(0.9, 1.05 + Math.abs(this.strikeT - 0.12) * 1.5), 0.1) } else E.play(proud ? 'spent' : 'kneel', { fade: 0.3 })
     } else if (s?.won) {
-      put(R, 0, TOP, -6.75, 0); eye(R, 0, 3.2, 4, 0.5); if (T < 0.5) R.play('ready'); else R.play('hail', { fade: 0.5 }); put(E, s.botched ? 1.6 : 0.2, 0, -2.7, s.botched ? Math.PI * 0.85 : Math.PI); eye(E, 0, 2.6, -6.7, s.mercy ? 0.7 : 0)
+      this.greet.t *= Math.exp(-dt * 1.5); const to = this.greet.side * Math.min(1, this.greet.t * 1.8); this.turned += (to * 0.62 - this.turned) * (cut ? 1 : 1 - Math.exp(-dt * 9)); put(R, 0, TOP, -6.75, this.turned); eye(R, this.turned * 6, 3.2 - Math.abs(this.turned) * 1.4, Math.abs(this.turned) > 0.1 ? 0 : 4, 0.5); if (T < 0.5) R.play('ready'); else R.play('hail', { fade: 0.5 }); put(E, s.botched ? 1.6 : 0.2, 0, -2.7, s.botched ? Math.PI * 0.85 : Math.PI); eye(E, 0, 2.6, -6.7, s.mercy ? 0.7 : 0)
       if (s.botched) E.play(reign.court === 2 ? 'prowl' : 'stand'); else if (s.mercy) E.play('kneel'); else if (!E.done || E.clip !== 'collapse') E.play('collapse', { fade: 0.2 })
     } else {
       seat(R); R.play('sitGrim', { fade: 0.5 }); eye(R, 0, 0.6, -5, 0.3); put(E, 1.75, TOP, -6.7, 0.2); eye(E, 0, 2, -8.4, 0.35); E.play(T < 1.9 ? 'roar' : 'gloat', { fade: 0.4 })
@@ -234,6 +281,7 @@ export class Stage {
     if (cut) { R.snap(); E.snap() }
     const sits = R.chair ? this.lap : this.lapless; const suit = this.ruler.mesh.geometry; if (suit.getAttribute('position') !== sits) suit.setAttribute('position', sits)
     R.update(live); E.update(live); this.cast.write(this.ruler.row, R); this.cast.write(C.row, E)
+    this.shades.update(dt); if (c?.ruler.state === 'dance' && c.ruler.cut < CUTS.length && (this.shade -= live) <= 0) { this.shade = 0.055; this.shades.leave(R) }
     this.audience(dt, reign, cut); this.cast.send()
     // the tell over his head
     const e = c?.champion; const own = this.phase === 'P2_CLASH' && c ? c.marks.find(m => m.kind === e!.kind && ['sweep', 'pendulum', 'slam', 'charge'].includes(m.kind)) : undefined
@@ -300,7 +348,12 @@ export class Stage {
     for (const q of this.rubble) if (q.on && q.y > 0) { q.v -= 16 * dt; q.y += q.v * dt; if (q.y <= 0) { q.y = 0; this.rig.jolt(0.25, 0.3); this.fx.bits.burst(14, q.g.position.x, 0.3, q.g.position.z, STONE, 0.8, { up: 3, size: 0.09 }) } q.g.position.y = q.y }
     if ((this.motes -= dt) < 0) { this.motes = this.view.tier === 'low' ? 0.25 : 0.09; const [x, z] = BRAZIERS[Math.floor(Math.random() * 4)]!; this.fx.bits.burst(1, x, 1.7, z, ['#ffb347', '#ff7a2a'], 2, { up: 1.6, speed: 0.7, g: -0.5, long: 2.2, size: 0.028, drag: 0.4 }); if (this.blaze > 0) { const a = Math.random() * 6.28; this.fx.bits.burst(2, Math.sin(a) * 4.3, 0.4, Math.cos(a) * 4.3, ['#ff8c24', '#ffcf5a'], 2.2, { up: 2.6, g: -0.6, long: 1.5, size: 0.035 }) } }
     const s = reign.sentence
-    if (this.phase === 'P5_CORONATION' && s && !s.won && (this.throwT -= dt) < 0) { this.throwT = 0.42; this.court.toss() }
+    if (this.phase === 'P5_CORONATION' && s && !s.won) {
+      const calls = reign.acclaim?.calls ?? []; const now = reign.acclaim?.time ?? 0; const next = calls.find(c => c.grade === null)
+      // Only what is announced flies at the ruler; before and after that they throw as they please.
+      if ((!next || next.at - now > 1.5) && (this.throwT -= dt) < 0) { this.throwT = 0.42; this.court.toss() }
+      calls.forEach((c, i) => { const T = c.at + 0.1 - now; if (c.grade !== null || T > 0.72 || this.pelt.has(i)) return; this.pelt.add(i); const q = this.thrown[60 + (this.hopes++ % 14)]!; const to = TO.set(c.side * 0.15, 2.35, -8.0); this.court.throwFrom(c.side, c.side * 3, -5, q.p); q.v.subVectors(to, q.p).divideScalar(T); q.v.y += 4.9 * T; q.call = i; q.on = true })
+    }
     if (this.phase !== 'P5_CORONATION' && this.phase !== 'TRIAL') for (const q of this.thrown) if (q.on) { q.on = false; q.p.y = -5 }
     for (const { q, from, f } of this.air.values()) { const k = Math.min(1, f.t / f.long); q.p.lerpVectors(from, TO.set(f.x, 0.1, f.z), k); q.p.y += Math.sin(k * Math.PI) * 1.9 + (k < 1 || f.kind !== 'coin' ? 0 : 0.24 + Math.sin(this.t * 5 + f.id) * 0.05); q.v.set(0, k < 1 ? 1 : 0, 0); q.spin = k < 1 ? f.t * 11 : Math.PI / 2; q.turn = k < 1 ? f.id : this.t * 4 + f.id }
     const thrown = this.phase === 'TRIAL'; if (thrown && (this.trail -= dt) < 0) { this.trail = 0.035; for (const { q, f } of this.air.values()) if (f.t < f.long) this.fx.bits.burst(1, q.p.x, q.p.y, q.p.z, f.kind === 'coin' ? GOLD : ['#c8362c', '#ff8a6a'], f.kind === 'coin' ? 2.2 : 1.1, { speed: 0.3, up: 0.2, g: 0.4, long: 0.4, size: f.kind === 'coin' ? 0.06 : 0.05 }) }

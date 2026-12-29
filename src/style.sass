@@ -116,6 +116,8 @@ button:focus-visible, input:focus-visible
     gap: calc(var(--u) * 2.4)
   &.P2_CLASH
     bottom: calc(var(--u) * 14)
+    &.afoot
+      bottom: calc(var(--u) * 19)
   &.P3_VERDICT
     bottom: calc(var(--u) * 21)
     @media (orientation: portrait)
@@ -127,6 +129,13 @@ button:focus-visible, input:focus-visible
 .touch .foot.P2_CLASH
   bottom: auto
   top: calc(var(--u) * 27)
+.touch .foot.P2_CLASH.afoot
+  top: auto
+  bottom: 0
+// Upright, on foot: the words go below the fight, over the buttons.
+@media (max-aspect-ratio: 1/1)
+  .touch .foot.P2_CLASH.afoot
+    bottom: calc(202px + var(--u) * 2.5 + env(safe-area-inset-bottom))
 .say
   position: relative
   display: flex
@@ -174,14 +183,12 @@ button:focus-visible, input:focus-visible
   cursor: pointer
 .say-enter-active
   transition: opacity 0.12s, translate 0.16s cubic-bezier(0.2, 1.4, 0.4, 1)
+// Gone at once: a plate that fades out of its place would lie on the cards.
 .say-leave-active
-  position: absolute
-  transition: opacity 0.08s
+  display: none
 .say-enter-from
   opacity: 0
   translate: 0 40%
-.say-leave-to
-  opacity: 0
 .bars
   position: absolute
   inset: 0

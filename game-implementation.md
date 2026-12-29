@@ -163,3 +163,12 @@ fallback (`ten-seconds-to-rule-1.0.0.zip`, source in `round1-source.zip`).
 - **Cape and hair.** `tests/collar.spec.ts` keeps the Regent's collar out of his hair.
 - **Store pictures.** `scripts/screenshots.mjs` and `scripts/promo/covers.py`; why that cover: `promotion/ctr-experiments.md`.
 - 68 tests, type-check, one court with real keys and one with real touches, sharpness on desktop and phone, the zip in an iframe: all pass.
+
+
+## Round 4: the lists, the heavy blow, the sword dance (2026-12-30, version 1.3.0)
+
+- **The lists.** Rules in `src/game/sim/joust.ts`, on stage in `src/game/stage/lists.ts`, `rider.ts` and `steed.ts`; props in `scripts/models/lists.ts`, horses from `tools/sculpt/horse.py`.
+- **Gait.** Walk, trot, canter and gallop come from footfall timing, with each hoof planted while it carries (`steed.ts`). `tools/motion/steed.mjs` draws a sheet of poses.
+- **Rings.** Oath and coronation have a closing ring to meet (`acclaim.ts`, `Rings.vue`).
+- **Heavy blow and sword dance** (`clash.ts`, numbers in `MOVES` in `data.ts`). After-images are one extra draw (`Shades` in `cast.ts`).
+- **Tests.** `joust`, `riding`, `moves` and more cases in `budget` and `blade`.

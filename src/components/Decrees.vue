@@ -18,7 +18,7 @@ const roll = has('scroll') ? { '--roll': `url("${new URL(ui('scroll'), document.
     span.emblem
       Pic(:name="`decree-${id}`")
     span.name {{ T.decree[id][0] }}
-    span.what {{ T.decree[id][1] }}
+    span.what {{ (hud.ridden && T.ridden[id]) || T.decree[id][1] }}
     span.risk(:class="{ up: EDICTS[id].tyranny > 0, down: EDICTS[id].tyranny < 0 }")
       span.i
         Pic(name="tyranny")

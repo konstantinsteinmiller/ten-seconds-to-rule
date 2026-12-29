@@ -17,7 +17,7 @@ def flag(n):
 out_dir, look, only = opt('--render'), (opt('--look') or 'high,low').split(','), opt('--only')
 face, no_write = flag('--face'), flag('--no-write')
 try:
-    for f in ('solid', 'parts', 'forms', 'finish', 'cast', 'shot'): exec(compile(open(os.path.join(HERE, f + '.py'), encoding='utf8').read(), f + '.py', 'exec'))
+    for f in ('solid', 'parts', 'forms', 'finish', 'cast', 'shot', 'horse'): exec(compile(open(os.path.join(HERE, f + '.py'), encoding='utf8').read(), f + '.py', 'exec'))
     for name in argv:
         t0 = time.time(); make, hi, lo, fa = CAST[name]; F = make()
         if only: F.pieces = [q for q in F.pieces if q['name'] in only.split(',')]

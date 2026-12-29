@@ -1,6 +1,6 @@
 import { Vector3 } from 'three'
 import type { Clash } from '../sim/clash'
-import { SHAPES, type Court } from '../sim/data'
+import { CUTS, MOVES, SHAPES, type Court } from '../sim/data'
 import { type Body, type ClipName, clipOf, long, mark } from './motion'
 
 /** Which recorded movement plays for what the rules say. The rules set the moments (a blow lands now), the clip is fitted to them. */
@@ -27,7 +27,18 @@ export class RulerAct {
     const r = c.ruler; const e = c.champion; const { b } = this; b.stride = null; b.x = r.x; b.y = 0; b.z = r.z; b.yaw = r.yaw; b.look.set(e.x, e.y + 1.7, e.z); b.gaze = r.state === 'down' ? 0 : 0.9
     if (r.state !== 'free') this.tail = null
     if (r.state === 'swing') { const s = SWINGS[r.combo]!; strike(b, s.clip, r.t, s.hit, s.lead); this.tail = { clip: s.clip, at: b.time } }
-    else if (r.state === 'parry') { b.hold('parry', Math.min(long('parry'), mark('parry', 'hit') - 0.06 + r.t * 1.1), 0.06) }
+    else if (r.state === 'charge') {
+      // The blade goes back over the shoulder and trembles there, the feet keep going.
+      const k = clamp(r.t / 0.35); b.hold('cut3', 0.02 + 0.1 * k * (2 - k) + Math.sin(r.held * 34) * 0.004 * clamp(r.held / 2), 0.14); const v = Math.hypot(r.vx, r.vz); if (v > 0.35) { let dir = angle(Math.atan2(r.vx, r.vz) - r.yaw); const back = Math.abs(dir) > 1.75; if (back) dir = angle(dir + Math.PI); this.walk.go(b, back ? 'back' : 'run', v, clamp(dir, -1.1, 1.1), clamp(v / 1.4), dt, onStep) }
+    } else if (r.state === 'heavy') { strike(b, 'cut3', r.t, MOVES.heavy.hit, 0.27, 1.05, 0.05); this.tail = { clip: 'cut3', at: b.time } }
+    else if (r.state === 'dance') {
+      const i = Math.min(r.cut, CUTS.length - 1); const from = i ? CUTS[i - 1]! : 0; const after = i ? r.t - from : 9; const clip = (n: number): ClipName => (n === CUTS.length - 1 ? 'cut3' : n % 2 ? 'cut2' : 'cut1')
+      // Each cut runs on for a moment before the next one is drawn back.
+      if (r.cut >= CUTS.length) b.hold('cut3', Math.min(long('cut3') - 0.05, mark('cut3', 'hit') + (r.t - CUTS.at(-1)!) * 1.1), 0.05)
+      else if (after < 0.045) b.hold(clip(i - 1), mark(clip(i - 1), 'hit') + after * 1.6, 0.03)
+      else strike(b, clip(i), r.t - from, CUTS[i]! - from, 0.17, 1.2, 0.055)
+      this.tail = r.cut >= CUTS.length ? { clip: 'cut3', at: b.time } : null
+    } else if (r.state === 'parry') { b.hold('parry', Math.min(long('parry'), mark('parry', 'hit') - 0.06 + r.t * 1.1), 0.06) }
     else if (r.state === 'dash') b.hold('dash', 0.06 + (r.t / 0.22) * 0.42, 0.06)
     else if (r.state === 'hurt') b.hold('hurt', 0.06 + r.t * 1.35, 0.05)
     else if (r.state === 'down') { if (r.t < 0.72) b.hold('fall', 0.12 + r.t * 1.75, 0.08); else b.hold('getUp', (r.t - 0.72) * 2.6, 0.3) }
@@ -100,6 +111,7 @@ export class ChampionAct {
       else if (e.kind === 'charge') b.play(this.court === 2 ? 'prowl' : 'spent', { fade: 0.25 })
       else { const p = this.blow(this.side); const t = mark(p, 'hit') + e.t * 1.05; if (t < long(p) - 0.1) b.hold(p, t, 0.05); else b.play(this.court === 2 ? 'prowl' : 'spent', { fade: 0.4 }) }
     } else if (e.state === 'reel') b.hold('reel', 0.05 + Math.min(e.t, 0.7) * 1.0, 0.06)
+    else if (e.state === 'tumble') { const k = clamp(e.t / e.long); b.hold('reel', 0.05 + e.t * 1.25, 0.05); b.yaw = e.yaw + Math.PI * 2 * k * k * (3 - 2 * k); b.gaze = 0 }
     else if (e.state === 'broken') { this.downed += dt; if (this.downed < 1.1) b.hold('kneelDown', 0.15 + this.downed * 1.45, 0.14); else b.play('kneel', { fade: 0.3 }) }
     else { b.play(w.idle, { fade: 0.3 }); if (e.moving > 0.4) this.walk.go(b, w.gait, e.moving, 0, 1, dt, onStep) }
   }

@@ -65,6 +65,9 @@ export class View {
     this.camera.aspect = width / height; this.camera.updateProjectionMatrix()
   }
 
+  /** How far the eye sees: the hall ends sooner than the country round the lists. */
+  reach(far: number): void { this.camera.far = far; this.camera.updateProjectionMatrix(); (this.last.uniforms.lens!.value as Vector2).set(1 / this.camera.near, 1 / this.camera.near - 1 / far) }
+
   /** Point the renderer at what the picture is drawn into, so shaders are built for it. */
   aim(): void { this.renderer.setRenderTarget(this.tier === 'low' ? null : this.picture) }
 
@@ -99,7 +102,11 @@ export class Rig {
     const c = Math.cos(s.pitch); const want = new Vector3(s.at[0] + Math.sin(s.yaw) * c * d, s.at[1] + Math.sin(s.pitch) * d, s.at[2] + Math.cos(s.yaw) * c * d)
     // Stay between the pillars.
     want.x = Math.max(-5.3, Math.min(5.3, want.x)); want.z = Math.min(want.z, 15)
-    this.pos.lerp(want, k); this.aim.lerp(new Vector3(...s.at), k)
+    this.pos.lerp(want, k); this.aim.lerp(new Vector3(...s.at), k); this.hold(cam, view, dt, tremor)
+  }
+  /** Led along by the scene itself, step by step. */
+  ride(cam: PerspectiveCamera, view: { width: number; height: number }, pos: Vector3, aim: Vector3, fov: number, up: number, dt: number, tremor: number): void { this.t += dt; this.pos.copy(pos); this.aim.copy(aim); this.fov = fov; this.up = up; this.hold(cam, view, dt, tremor) }
+  private hold(cam: PerspectiveCamera, view: { width: number; height: number }, dt: number, tremor: number): void {
     this.shakeLeft = Math.max(0, this.shakeLeft - dt); this.kick *= Math.exp(-dt * 9)
     const a = (this.calm ? 0.25 : 1) * (this.shake * (this.shakeLeft / this.shakeLong) ** 2 + tremor)
     const n = (f: number): number => Math.sin(this.t * f) * 0.6 + Math.sin(this.t * f * 1.7 + 1.3) * 0.4

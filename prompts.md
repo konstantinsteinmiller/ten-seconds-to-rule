@@ -27,3 +27,11 @@ pasted image.)
 - 23:18 harvest a skill for setting up itch, if not yet existent.
 - 23:19 harvest a skill for setting up itch page, if not yet existent.
 - 23:19 /btw whats the estimated time left?
+- 23:31 do #mini-games-1. yes, remove them from art-sheets from git, keep art-3d as it contains the models. no the portrait mobile is the desired experience for the jam
+- 23:33 herald voice is okay, dont have a throne-room picture, it was used to give an art style hint, it proabably in the Gemini chat history on one of the chats from yesterday or today
+- 23:35 /btw whats the estimated time left?
+
+## 2026-12-30
+
+- 00:21 give the player a charged heavy attack from holding the attack button for up to 2 seconds for a devastating blow that can make the enemy tumble for 0.5 seconds. give the player also a special sword dance attack that gets charged after 5 hits without getting hit and that executes a devastating sword combo hitting and slashing quickly from different sides like a true assassin/shadow-blade. show a yellow glowing dot for every chained attack that did not follow by the player getting hit, getting hit resets the golden glows below the special attack button. This is all for the normal fight.
+- 00:36 /btw whats the estimated time left?

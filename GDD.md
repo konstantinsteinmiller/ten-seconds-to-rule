@@ -178,7 +178,9 @@ Every mark on the floor and over a head uses the same signs. Shape alone is enou
 | Red rim with teeth pointing in | Get out, it cannot be parried | Slam, floor sigils, the burning outer ring |
 | Orange rim with running arrows, three guards closing over the head | Parry it | Sweeps, pendulum, charge, embers |
 | Guards locked, white glints | Parry now | The parry window, the finisher's beats |
-| Gold arcs without teeth | Yours | Embers left by Gilded Spurs and the Brazier Phial |
+| Gold arcs without teeth | Yours | Embers left by Gilded Spurs and the Brazier Phial, the opening in the lists, a cheer to greet |
+| Eight cells filling over the ruler's head, cream, then orange, then gold with four points closing in | The heavy blow is gathered; orange: it hurls him; gold: full | Holding the attack |
+| Golden dots under a button | Hits in a row without a wound, five light the button | The sword dance |
 
 The mark is the hit area: the same numbers draw it and test the hit (`tests/marks.spec.ts`).
 
@@ -212,6 +214,20 @@ The mark is the hit area: the same numbers draw it and test the hit (`tests/mark
 
 * At `0.0s`, combat freezes cleanly and emits `clashOutcome` (`flawless`, `bloodied`, `cornered`, `fallen`) into `P3_VERDICT`.
 
+* **Heavy blow:** hold the attack for up to `2.0s` and let go. It hits harder the longer it was held; from about `1.1s` on the enemy tumbles for `0.5s` and whatever he was about to do is off. A tap stays a cut. Dash or parry breaks it off.
+
+* **Sword dance:** five hits in a row without a wound light five golden dots, one a hit; a wound puts all of them out. With five the special button (`E`/`L`) runs eight cuts from every side in about `1.5s`, untouchable, the last from the front.
+
+### 8.3b The Lists (`P2_CLASH`, on horseback)
+
+* Sword and lance take turns, court by court, and the next reign starts with the other weapon. A retry keeps its weapon.
+
+* Three charges in ten seconds, outside the walls. Drag or `WASD` moves the point of the lance onto the gold opening; the spurs add force up to three times.
+
+* His lance is announced like every blow: orange guards mean the shield, red teeth mean lean away.
+
+* Budgets: stands, castle and onlookers up to `20,000` triangles, a horse up to `5,000`, its sculpt up to `25,000`, the whole picture up to `60,000` (`tests/budget.spec.ts`). `tests/riding.spec.ts` lets no lance and no shield go through horse or rider and no hoof slide.
+
 ### 8.4 The Scales of the Verdict (`P3_VERDICT`)
 
 * The outcome of the clash is read out while a man-high pair of scales stands between the ruler and the challenger. For the first `0.9s` the beam is held, then it is the ruler's.
@@ -239,6 +255,10 @@ The mark is the hit area: the same numbers draw it and test the hit (`tests/mark
 * Always runs for **10.0 seconds** (skip disabled in jam builds).
 
 * Victory spawns gold/ember bursts, orbits the throne, and tallies **Tyranny**, **Parries**, and **Buzzer Clutches**. Defeat becomes **The Mockery** (10s of courtly jeers before a 1-click retry).
+
+* **Acclaim:** the hall calls from the left and the right; press that side as the ring closes. Won: greet whoever cheers, for score. Lost: fend off the fruit, and the next try starts against a cracked guard.
+
+* **Oath:** the story has the same ring, once for every vow.
 
 ### 8.7 Trials of the Crown (`TRIAL`)
 

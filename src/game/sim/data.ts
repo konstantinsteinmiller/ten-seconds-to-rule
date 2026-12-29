@@ -47,6 +47,15 @@ export const PATTERNS: Record<Court, { at: number; kind: AttackKind }[]> = {
 }
 export const POSTURE: Record<Court, number> = { 1: 90, 2: 112, 3: 150 }
 
+/** What the ruler can do beyond a cut. The heavy blow: held for up to `full` seconds, from `strong` on it hurls him about for half a second. The sword dance: `dots` hits in a row without being hit, then a cut from every side. */
+export const MOVES = {
+  heavy: { grip: 0.25, least: 0.5, full: 2, strong: 0.55, hit: 0.12, long: 0.46, power: [14, 60], reach: 3.3, walk: 0.42 },
+  tumble: { long: 0.5, far: 1.7 },
+  dance: { dots: 5, cuts: 8, first: 0.2, every: 0.155, last: 0.3, out: 0.26, power: 8, end: 22, r: 1.38, turn: 2.513 },
+} as const
+/** When each cut of the dance lands. */
+export const CUTS: readonly number[] = Array.from({ length: MOVES.dance.cuts }, (_, i) => MOVES.dance.first + i * MOVES.dance.every + (i === MOVES.dance.cuts - 1 ? MOVES.dance.last - MOVES.dance.every : 0))
+
 export const ARENA = 4.6
 /** Court 3: the outer floor burns from here out, for the second half of the clash. */
 export const FIRE_FROM = 3.45
@@ -62,6 +71,22 @@ export const SHAPES = {
   ember: { half: 0.42, windup: 0.75, speed: 9, damage: 14 },
 } as const
 
+/** The duel with the lance: three charges, each decided when the lances meet (seconds of the phase). Lengths in metres. */
+export const LISTS = {
+  from: [0, 3.5, 6.8], hit: [2.6, 5.95, 9.2],
+  /** [seconds into the pass, metres a second]: walk, trot, canter, gallop. */
+  first: [[0, 1.5], [0.35, 1.9], [0.8, 3.7], [1.4, 5.8], [2.1, 8.6], [2.6, 8.9], [3.5, 6.2]], later: [[0, 4.2], [0.7, 5.8], [1.6, 8.6], [2.45, 9], [3.3, 6.2]],
+  /** Saddle to saddle when the points arrive. */
+  reach: 3.6, lane: 0.88,
+  steer: 1.15, field: [0.72, 0.8], spots: [[-0.02, 0.6], [0.26, 0.12], [-0.28, 0.16], [0.03, -0.24]],
+  good: 0.25, perfect: 0.11, power: { perfect: 48, good: 32, glance: 10 }, spurs: 3, spurred: 0.12,
+  warn: { 1: 1.15, 2: 1.05, 3: 0.92 }, feint: 1.35, damage: { 1: 24, 2: 26, 3: 23 },
+  parry: 0.28, parryPerfect: 0.12, lean: 0.5, cool: 0.9,
+} as const
+
+/** The tale's pictures change here, and ask for a tap. */
+export const VOWS = [2.7, 5.2, 8.0] as const
+export const VOW_GOOD = 0.32
 export const BEATS = [7.2, 4.2, 1.3] as const
 export const BEAT_GOOD = 0.3
 export const BEAT_PERFECT = 0.12

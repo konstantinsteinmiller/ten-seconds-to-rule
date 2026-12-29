@@ -86,6 +86,7 @@ def show(F, done, look, out, close):
             for tag, v in (('front', 0.55), ('back', math.pi - 0.6)): picture(os.path.join(out, '%s-pose-%s.png' % (F.name, tag)), [done['low']] * len(ps), [v], 2400, 640, 7.3, 0.66, 1.22, 0.12, mv)
             continue
         if k not in done: continue
+        if F.name.startswith('horse'): picture(os.path.join(out, '%s-%s.png' % (F.name, k)), [done[k]], [R(90), R(40), R(0), R(145)], 2400, 700, 6.8, 0.68, 1.62, 0.14); continue
         picture(os.path.join(out, '%s-%s.png' % (F.name, k)), [done[k]], [0, R(42), R(90), R(180)], 2000, 760, 4.7, 0.68, 1.17)
         if close: picture(os.path.join(out, '%s-%s-face.png' % (F.name, k)), [[h for h in done[k] if h['q']['space'] != 'weapon']], [0, R(42), R(90)], 1800, 700, 1.80, 1.04, 0.60, 0.06)
 

@@ -70,6 +70,13 @@ const [at, out, gone, line] = [new Vector3(), new Vector3(), new Vector3(), new 
 /** Distance from a point to a limb's middle line; `gone` is the way out. */
 const away = (q: Vector3, a: Vector3, b: Vector3): number => { line.copy(b).sub(a); gone.copy(q).sub(a); const t = Math.max(0, Math.min(1, gone.dot(line) / Math.max(1e-9, line.lengthSq()))); gone.addScaledVector(line, -t); const l = gone.length(); if (l > 1e-6) gone.divideScalar(l); else gone.set(0, 0, 1); return l }
 
+/** In the saddle: everything in the world's own metres and turns. */
+export interface Mount {
+  hips: Vector3; /** turn of the hips, of the belly and of the chest */ seat: Quaternion; waist: Quaternion; breast: Quaternion
+  ankles: readonly [Vector3, Vector3]; /** the horse's own turn: feet and knees go with it */ horse: Quaternion
+  /** where the left fist is (reins, or behind the shield) */ rein: Vector3
+  /** from the right shoulder to the wrist, and the way the lance points */ wrist: Vector3; way: Vector3
+}
 export class Body {
   x = 0; y = 0; z = 0; yaw = 0
   /** Where the eyes go (in the hall), how strongly. */
@@ -89,6 +96,8 @@ export class Body {
   laid: { at: Vector3; way: Vector3 } | null = null
   /** Seated: where the hips are and where the ankles stand (hall). The legs bend to fit. */
   chair: { hips: Vector3; ankles: readonly [Vector3, Vector3] } | null = null
+  /** Riding: the recording gives way to the horse. */
+  mount: Mount | null = null
   /** Where the wrists rest when somebody sits (hall), and how much each arm does so. */
   readonly rest = [new Vector3(), new Vector3()] as const; readonly rests: [number, number] = [0, 0]; private readonly resting: [number, number] = [0, 0]
   private readonly cape = new Float32Array(12); private readonly was = new Vector3(); private wind = Math.random() * 9
@@ -128,17 +137,20 @@ export class Body {
     const { g, p } = this; const S = this.scale; g[0]!.setFromAxisAngle(Y, this.yaw); p[0]!.set(this.x, this.y, this.z)
     for (let i = 1; i < COUNT; i++) {
       const up = PARENT[i]!; const o = OFFSET[i]!; const k = SLOT[i]!
+      if (this.mount && i <= CHEST) { const m = this.mount; if (i === HIPS) p[i]!.copy(m.hips); else p[i]!.set(o[0]!, o[1]!, o[2]!).multiplyScalar(S).applyQuaternion(g[up]!).add(p[up]!); g[i]!.copy(i === HIPS ? m.seat : i === SPINE ? m.waist : m.breast); continue }
+      if (this.mount && (i === NECK || i === HEAD)) { p[i]!.set(o[0]!, o[1]!, o[2]!).multiplyScalar(S).applyQuaternion(g[up]!).add(p[up]!); g[i]!.copy(g[CHEST]!); if (i === NECK) this.eyes(dt); this.turnHead(g[i]!, i === NECK ? 0.35 : 0.65); continue }
       if (i === HIPS && this.chair) p[i]!.copy(this.chair.hips); else if (i === HIPS) p[i]!.set(n.h[0]!, n.h[1]!, n.h[2]!).multiplyScalar(S).applyQuaternion(g[0]!).add(p[0]!); else p[i]!.set(o[0]!, o[1]!, o[2]!).multiplyScalar(S).applyQuaternion(g[up]!).add(p[up]!)
       if (k >= 0) { qa.set(n.q[k * 4]!, n.q[k * 4 + 1]!, n.q[k * 4 + 2]!, n.q[k * 4 + 3]!); g[i]!.copy(g[up]!).multiply(qa); if (i === NECK) this.eyes(dt); if (i === NECK || i === HEAD) this.turnHead(g[i]!, i === NECK ? 0.35 : 0.65) } else if (i >= CAPE) { if (i === CAPE) this.hang(dt); const a = (i - CAPE) * 2; g[i]!.copy(g[up]!).multiply(qa.setFromAxisAngle(va.set(1, 0, 0), this.cape[a]!)).multiply(qb.setFromAxisAngle(va.set(0, 0, 1), this.cape[a + 1]!)) } else g[i]!.copy(g[up]!).multiply(curl(BONES[i]!, this.fist[BONES[i]!.endsWith('L') ? 0 : 1]!, qa))
     }
-    if (this.chair) this.sit(this.chair.ankles)
-    this.settle(); this.bear(dt)
+    if (this.mount) this.straddle(this.mount); else if (this.chair) this.sit(this.chair.ankles)
+    this.settle(); if (!this.mount) this.bear(dt)
     // A recording as it is was cleared of the body when it was made.
-    if (this.fade > 0 || this.legK > 0.01 || Math.abs(this.hipYaw) > 0.01 || this.blade || this.resting[0] > 0.01) this.apart()
+    if (!this.mount && (this.fade > 0 || this.legK > 0.01 || Math.abs(this.hipYaw) > 0.01 || this.blade || this.resting[0] > 0.01)) this.apart()
     for (let i = 0; i < COUNT; i++) this.matrix(i)
-    if (this.blade && !this.laid) this.wield(this.blade, dt); else this.blade?.forget()
+    if (this.mount) this.remember(); else if (this.blade && !this.laid) this.wield(this.blade, dt); else this.blade?.forget()
     const m = this.m
-    // The root carries the weapon.
+    // The root carries the weapon; a rider has left the sword at the tent.
+    if (this.mount) { m.fill(0, 0, 12); m[3] = this.x; m[7] = -60; m[11] = this.z; return }
     if (!this.laid) { m.copyWithin(0, HAND_R * 12, HAND_R * 12 + 12); return }
     const { at: to, way } = this.laid; const z = va.copy(way).normalize(); const y = vb.set(1, 0, 0).addScaledVector(z, -z.x).normalize(); const x = out.copy(y).cross(z)
     for (let r = 0; r < 3; r++) { const [X, Y1, Z] = [x.getComponent(r), y.getComponent(r), z.getComponent(r)]; let c = 0; for (let k = 0; k < 3; k++) { const v = (X * HELD.x[k]! + Y1 * HELD.y[k]! + Z * HELD.z[k]!) * S; m[r * 4 + k] = v; c += v * HELD.at[k]! } m[r * 4 + 3] = to.getComponent(r) - c }
@@ -162,6 +174,30 @@ export class Body {
     const rel = qa.copy(hand).multiply(qb.copy(g[arm.fore]!).invert()); let twist = 2 * Math.atan2(rel.x * dir.x + rel.y * dir.y + rel.z * dir.z, rel.w); twist = Math.atan2(Math.sin(twist), Math.cos(twist)); g[arm.fore]!.premultiply(qb.setFromAxisAngle(dir, twist * 0.5))
     FINGERS_R.forEach((i, k) => { g[i]!.copy(loose[k]!); const o = OFFSET3[i]!; const u = PARENT[i]!; p[i]!.copy(o).multiplyScalar(S).applyQuaternion(g[u]!).add(p[u]!) }); for (const i of arm.all) this.matrix(i)
     return true
+  }
+  /** What is on the screen, as a pose: whoever is thrown out of the saddle goes on from there. */
+  private remember(): void { const s = this.shown; const inv = qa; qb.copy(this.g[0]!).invert(); va.copy(this.p[HIPS]!).sub(this.p[0]!).applyQuaternion(qb).divideScalar(this.scale); s.h[0] = va.x; s.h[1] = va.y; s.h[2] = va.z; for (let i = 1; i < COUNT; i++) { const k = SLOT[i]!; if (k < 0) continue; inv.copy(this.g[PARENT[i]!]!).invert().multiply(this.g[i]!); inv.toArray(s.q, k * 4) } }
+  /** Legs round the horse: soles in the stirrups, knees out and ahead; the left fist at the reins, the right one at the lance. */
+  private straddle(m: Mount): void {
+    const { g, p } = this; const S = this.scale
+    for (const [h, leg] of KNEES.entries()) {
+      const s = p[leg.leg]!; const a = OFFSET3[leg.shin]!.length() * S; const b = OFFSET3[leg.foot]!.length() * S; const to = out.copy(m.ankles[h as 0 | 1]).sub(s); const d = Math.min((a + b) * 0.995, Math.max(Math.abs(a - b) * 1.05, to.length())); to.normalize()
+      const c = Math.max(-1, Math.min(1, (a * a + d * d - b * b) / (2 * a * d))); const pole = gone.set(h ? -1 : 1, 0.55, 0.75).applyQuaternion(m.horse); pole.addScaledVector(to, -pole.dot(to)).normalize()
+      const knee = line.copy(to).multiplyScalar(a * c).addScaledVector(pole, a * Math.sqrt(1 - c * c)); const low = vb.copy(to).multiplyScalar(d).sub(knee).normalize(); knee.normalize()
+      const open = qc.copy(m.horse).multiply(qd.setFromAxisAngle(Y, h ? -0.5 : 0.5))
+      g[leg.leg]!.setFromUnitVectors(va.copy(OFFSET3[leg.shin]!).normalize().applyQuaternion(open), knee).multiply(open); g[leg.shin]!.setFromUnitVectors(va.copy(OFFSET3[leg.foot]!).normalize().applyQuaternion(g[leg.leg]!), low).multiply(g[leg.leg]!)
+      g[leg.foot]!.copy(m.horse).multiply(qa.setFromAxisAngle(Y, h ? -0.24 : 0.24)).multiply(qb.setFromAxisAngle(va.set(1, 0, 0), -0.12)); g[leg.toe]!.copy(g[leg.foot]!)
+      for (const i of [leg.shin, leg.foot, leg.toe]) { const w = PARENT[i]!; p[i]!.copy(OFFSET3[i]!).multiplyScalar(S).applyQuaternion(g[w]!).add(p[w]!) }
+    }
+    this.rest[0].copy(m.rein); this.rests[0] = 1; this.resting[0] = 1; this.fist[0] = this.fist[1] = 1
+    gone.set(-0.85, -0.2, -0.45).applyQuaternion(m.breast); this.take(at.copy(m.wrist), vb.copy(m.way).normalize().clone(), gone, 1)
+  }
+  /** The right arm with something in its fist: the wrist this far from the shoulder, the thing pointing this way, the elbow towards the pole. */
+  private take(way0: Vector3, blade: Vector3, pole: Vector3, k: number): void {
+    const { g, p } = this; const S = this.scale; const arm = ARMS[1]!; const s = p[arm.arm]!; const a = OFFSET3[arm.fore]!.length() * S; const b = OFFSET3[HAND_R]!.length() * S
+    const d = Math.max(Math.abs(a - b) * 1.05, Math.min((a + b) * 0.985, way0.length())); way0.normalize(); const c = Math.max(-1, Math.min(1, (a * a + d * d - b * b) / (2 * a * d))); pole.addScaledVector(way0, -pole.dot(way0)).normalize()
+    const el = line.copy(way0).multiplyScalar(a * c).addScaledVector(pole, a * Math.sqrt(1 - c * c)); const fore = vb.copy(way0).multiplyScalar(d).sub(el).normalize(); el.normalize()
+    this.grip(el, fore, blade, k); void s
   }
   /** Legs over the edge of a seat: thighs along it, soles flat on the floor. */
   private sit(ankles: readonly [Vector3, Vector3]): void {
@@ -211,7 +247,10 @@ export class Body {
     const c = Math.max(-1, Math.min(1, (a * a + d * d - b * b) / (2 * a * d))); const pole = gone.set(-0.8, -0.25, -0.55).applyQuaternion(own); pole.addScaledVector(way0, -pole.dot(way0)).normalize()
     const el = line.copy(way0).multiplyScalar(a * c).addScaledVector(pole, a * Math.sqrt(1 - c * c)); const fore = vb.copy(way0).multiplyScalar(d).sub(el).normalize(); el.normalize()
     // neither the tip nor the pommel in the floor
-    const blade = at.copy(this.borne.way); const high = s.y + way0.y * d - p[0]!.y; const core = this.blade!.profile.core; const least = -(high / S - 0.11) / core.at(-1)![1]; const most = (high / S - 0.11) / -core[0]![0]; const y = Math.max(least, Math.min(most, blade.y)); if (y !== blade.y) { const l = Math.sqrt(Math.max(0.01, 1 - y * y)) / Math.max(1e-3, Math.hypot(blade.x, blade.z)); blade.set(blade.x * l, y, blade.z * l) } blade.applyQuaternion(own)
+    const blade = at.copy(this.borne.way); const high = s.y + way0.y * d - p[0]!.y; const core = this.blade!.profile.core; const least = -(high / S - 0.11) / core.at(-1)![1]; const most = (high / S - 0.11) / -core[0]![0]; const y = Math.max(least, Math.min(most, blade.y)); if (y !== blade.y) { const l = Math.sqrt(Math.max(0.01, 1 - y * y)) / Math.max(1e-3, Math.hypot(blade.x, blade.z)); blade.set(blade.x * l, y, blade.z * l) } blade.applyQuaternion(own); this.grip(el, fore, blade, k)
+  }
+  private grip(el: Vector3, fore: Vector3, blade: Vector3, k: number): void {
+    const { g, p } = this; const S = this.scale; const arm = ARMS[1]!
     const up = g[PARENT[arm.arm]!]!; const loose = FINGERS_R.map(i => g[HAND_R]!.clone().invert().multiply(g[i]!)); const ga = new Quaternion().setFromUnitVectors(va.copy(arm.dir).applyQuaternion(up), el).multiply(up); const gf = new Quaternion().setFromUnitVectors(va.copy(arm.dir).applyQuaternion(ga), fore).multiply(ga)
     const gh = new Quaternion().setFromUnitVectors(va.set(0, 0, 1).applyQuaternion(gf), blade).multiply(gf); const fist = va.copy(arm.dir).applyQuaternion(gh); const goal = fore.addScaledVector(blade, -fore.dot(blade)); if (goal.lengthSq() > 1e-3) { goal.normalize(); gh.premultiply(qa.setFromAxisAngle(blade, Math.atan2(gone.crossVectors(fist, goal).dot(blade), fist.dot(goal)))) }
     const dir = va.copy(arm.dir).applyQuaternion(gf); const rel = qa.copy(gh).multiply(qb.copy(gf).invert()); const twist = 2 * Math.atan2(rel.x * dir.x + rel.y * dir.y + rel.z * dir.z, rel.w); gf.premultiply(qb.setFromAxisAngle(dir, Math.atan2(Math.sin(twist), Math.cos(twist)) * 0.5))
@@ -253,6 +292,8 @@ export class Body {
     // legs that reach behind him push it out
     let need = 0; const root = qc.copy(qa); for (const b of KEEP) { const q = va.copy(this.p[b]!).sub(at).applyQuaternion(root).divideScalar(S); const depth = 0.145 - q.y; if (depth > 0.12) need = Math.max(need, Math.atan2(-q.z - 0.15 + 0.115, depth)) }
     const goal = [Math.max(need, Math.min(1.9, back)) , Math.max(0, need * 0.35) + Math.sin(this.wind * 1.7) * 0.025, Math.sin(this.wind * 2.3 + 1) * 0.04]
+    // In the saddle it lies over the croup and streams behind when the horse goes fast.
+    if (this.mount) { const f = Math.min(1, back); const g0 = Math.max(0.42, Math.min(1.12, 0.3 + back)); goal[0] = g0; goal[1] = 0.3 * (1 - f) + 0.12 * f + Math.sin(this.wind * 7) * 0.06 * f; goal[2] = 0.3 * (1 - f) + 0.08 * f + Math.sin(this.wind * 7 - 1.1) * 0.09 * f }
     // Seated it hangs down behind the back and ends on the cushion (`seated` gathers it).
     if (this.chair) { goal[0] = Math.max(0, back) + 0.12; goal[1] = 0.04; goal[2] = 0.04 }
     for (let i = 0; i < 3; i++) { const o = i * 2; const lag = i === 0 ? 0 : -a[6 + (i - 1) * 2]! * 0.05; if (this.fresh) { a[o] = goal[i]!; a[o + 1] = i === 0 ? side : 0; a[6 + o] = a[7 + o] = 0; continue } const w = [95, 70, 60][i]!; const z = [9, 6.5, 5.5][i]!; a[6 + o]! += ((goal[i]! + lag - a[o]!) * w - a[6 + o]! * z) * d; a[o]! += a[6 + o]! * d; a[7 + o]! += (((i === 0 ? side : side * 0.3) - a[o + 1]!) * w - a[7 + o]! * z) * d; a[o + 1]! += a[7 + o]! * d; if (i === 0 && a[0]! < need) { a[0] = need; a[6] = Math.max(0, a[6]!) } if (i > 0 && a[o]! < -0.12) a[o] = -0.12 }

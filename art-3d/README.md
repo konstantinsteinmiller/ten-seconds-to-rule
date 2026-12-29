@@ -13,5 +13,9 @@ Made by script in Blender, without a window: `tools/sculpt/build.py`, one figure
 | Regent | 7,864 | |
 | Knight (onlooker) | 4,952 | 1,126 |
 | Fiend (onlooker) | 4,962 | 1,112 |
+| The ruler's horse | 4,846 | 1,110 |
+| Vance's horse | 4,846 | 1,110 |
+| Gorgoroth's horse | 4,846 | 1,140 |
+| The Regent's horse | 4,846 | 1,110 |
 
 `scripts/models/bake.ts` packs them with the hall into `public/models/court.bin`.

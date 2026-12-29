@@ -47,3 +47,9 @@ revisited. The choice made is in **bold**.
 | 40 | How a weapon is carried between blows | as recorded, turned out of the body / a set place for the arm | **a set place** | the recordings were made without a weapon that long; turning it out of the way made it jump |
 | 41 | Screenshots "half without UI, half with" | half of the scenes / every scene both ways | **every scene both ways**: 5 scenes, upright and wide, 20 pictures | nothing has to be taken again for a portal that wants the other kind |
 | 42 | Which cover | four scenes painted | **"Mine!"** (the ruler clutches the crown, the fiend grabs for it); "The clash" and "Tomato" wait as challengers | see `promotion/ctr-experiments.md` |
+| 43 | When the lance comes | a choice / every second court | **sword and lance take turns, and the next reign starts with the other one** | the roadmap asks for turns; over two reigns every challenger is met both ways |
+| 44 | Idle ten seconds | shorten / a game in them | **a ring to meet on every vow of the oath and on every cheer after the sentence** | like the sentence's game, as asked; the sentence and the scales had theirs |
+| 45 | Holding the attack | the press waits / cuts at once | **the press cuts at once and gathers from there** | a tap must never feel late |
+| 46 | When the heavy blow hurls him | only in full / from half | **from 55 %, about 1.1 s; full hits hardest** | two seconds are a fifth of the fight, a shorter hold has to pay too |
+| 47 | The sword dance's shield | can be hit / untouchable | **untouchable while it runs** | five clean hits earn it, being cut out of it would feel unfair |
+| 48 | Herald's voice; the throne-room picture | | **voice stays; the picture was a hint at the style** | your answer, 2026-12-29 |

@@ -17,7 +17,7 @@ const slots = (h: Hud): (RelicId | null)[] => Array.from({ length: h.slots }, (_
         Pic(:name="v.id")
       span.words
         b {{ T.relic[v.id][0] }}
-        span {{ v.chained ? T.chained : T.relic[v.id][1] }}
+        span {{ v.chained ? T.chained : (hud.ridden && T.ridden[v.id]) || T.relic[v.id][1] }}
       span.chain(v-if="v.chained")
         Pic(name="chain")
   .belt

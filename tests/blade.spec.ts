@@ -4,6 +4,7 @@ import { type Body, type ClipName, clipOf, long } from '@/game/stage/motion'
 import data from '@/game/stage/motion.json'
 import { playStep } from '@/game/sim/bot'
 import { Bus, dice } from '@/game/sim/bus'
+import { Clash } from '@/game/sim/clash'
 import { FRESH, Reign } from '@/game/sim/reign'
 import { armed, piercing, ready } from './arms'
 
@@ -30,5 +31,18 @@ describe('blades', () => {
       for (let i = 0; i < 60 * 40 && r.phase !== 'P3_VERDICT'; i++) { playStep(r, { skill: seed === 3 ? 0.75 : 0.3, decree: 0, mercy: false, relics: ['spurs', 'flask'] }, d, memo); const c = r.clash; if (r.phase !== 'P2_CLASH' || !c) continue; ra.clash(c, 1 / 60, () => undefined); ea.clash(c, 1 / 60, () => undefined); step(a, 1 / 60, w); step(e, 1 / 60, w); if (i % 2) continue; w.see(PR, a, `ruler ${c.ruler.state}`); if (PE) w.see(PE, e, `${foe} ${c.champion.state}`) }
     }
     console.log(court, 'pictures', w.n, 'ms each', (w.spent / w.n / 2).toFixed(3), 'worst', w.most.toFixed(1)); expect(w.by.size, say(w.by)).toBe(0)
+  }, 90_000)
+  it('no heavy blow and no sword dance, against any of the three', () => {
+    const PR = piercing('ruler'); const w = watch()
+    for (const court of [1, 2, 3] as const) {
+      const foe = ['', 'vance', 'gorgoroth', 'regent'][court]!; const PE = court === 2 ? null : piercing(foe); const c = new Clash(new Bus(), court, { tyranny: 0 }, [], 100, 100, () => 0.5); (c as unknown as { next: number }).next = 99; c.ruler.z = 0.8
+      const a = armed('ruler'); const e = armed(foe); const ra = new RulerAct(a); const ea = new ChampionAct(e, court)
+      for (let i = 0; i < 60 * 9; i++) {
+        const t = i / 60; if (i === 300) c.ruler.glow = 5; const walk = t > 0.8 && t < 1.6 ? 1 : 0
+        c.step({ x: walk, z: 0, hold: t < 2.2 || (t > 3.4 && t < 4.3), cleave: i === 0 || i === 205, dance: i === 300 }); ra.clash(c, 1 / 60, () => undefined); ea.clash(c, 1 / 60, () => undefined); step(a, 1 / 60, w); step(e, 1 / 60, w)
+        if (i % 2 === 0) { w.see(PR, a, `${court} ruler ${c.ruler.state} ${a.clip}`); if (PE) w.see(PE, e, `${court} ${foe} ${c.champion.state} ${e.clip}`) }
+      }
+    }
+    expect(w.by.size, say(w.by)).toBe(0)
   }, 90_000)
 })
