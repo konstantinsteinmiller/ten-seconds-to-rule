@@ -23,3 +23,7 @@ pasted image.)
 - 22:28 the timer text numbers are not well centered in the timer image[Image #8].
 - 23:06 /btw whats the estimated time left?
 - 23:08 do #itch-page after that, request the debugging permission asap please.
+- 23:15 /btw whats the estimated time left?
+- 23:18 harvest a skill for setting up itch, if not yet existent.
+- 23:19 harvest a skill for setting up itch page, if not yet existent.
+- 23:19 /btw whats the estimated time left?

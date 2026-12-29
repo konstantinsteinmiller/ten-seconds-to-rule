@@ -3,32 +3,32 @@
 @font-face{font-family:G;src:url(/node_modules/@fontsource-variable/grenze-gotisch/files/grenze-gotisch-latin-wght-normal.woff2);font-weight:100 900}
 @font-face{font-family:A;src:url(/node_modules/@fontsource/alegreya-sans/files/alegreya-sans-latin-800-normal.woff2);font-weight:800}
 @font-face{font-family:A;src:url(/node_modules/@fontsource/alegreya-sans/files/alegreya-sans-latin-700-normal.woff2);font-weight:700}
-*{box-sizing:border-box;margin:0}body{background:transparent;color:#fff3d6;font-family:A}
+*{box-sizing:border-box;margin:0}p{text-wrap:balance}body{background:transparent;color:#fff3d6;font-family:A}
 .head{display:inline-flex;align-items:center;gap:14px;height:76px;padding:0 34px 4px 22px;margin:0 0 20px;border:22px solid transparent;border-width:14px 22px;border-image:url(/public/images/ui/plate-crimson.webp) 52 fill/22px/0;font:800 38px/1 G;color:#ffe6a6;-webkit-text-stroke:6px #2a0d0c;paint-order:stroke fill;white-space:nowrap}
 .head img{width:46px;height:46px;object-fit:contain}
-.strip{width:1280px;display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
-.card{position:relative;height:238px;padding:18px 10px 0;border:22px solid transparent;border-image:url(/public/images/ui/plate-iron.webp) 52 fill/24px/0;text-align:center;padding:0}
+.strip{width:888px;display:grid;grid-template-columns:repeat(3,296px);gap:0}
+.card{position:relative;width:296px;height:236px;margin:0;border:22px solid transparent;border-image:url(/public/images/ui/plate-iron.webp) 52 fill/24px/0;text-align:center;padding:0}
 .card img{height:104px;max-width:128px;object-fit:contain;display:block;margin:4px auto 6px}
 .card b{display:block;font:800 31px/1 G;color:#ffd976;-webkit-text-stroke:5px #17100f;paint-order:stroke fill}
 .card p{font:700 18px/1.12 A;color:#fff3d6;margin-top:7px}
-.vs{width:1280px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.foe{display:flex;align-items:center;gap:14px;height:156px;border:22px solid transparent;border-image:url(/public/images/ui/plate-vellum.webp) 52 fill/24px/0;text-align:left;color:#2a1813}
-.foe img{width:112px;height:112px;object-fit:contain;flex:none}.foe b{display:block;font:800 31px/1 G;color:#7c1518}.foe p{font:700 19px/1.15 A;margin-top:5px}
+.vs{width:888px;display:grid;grid-template-columns:repeat(3,296px);gap:0}
+.foe{width:296px;height:262px;border:22px solid transparent;border-image:url(/public/images/ui/plate-vellum.webp) 52 fill/24px/0;text-align:center;color:#2a1813}
+.foe img{width:124px;height:124px;object-fit:contain;display:block;margin:0 auto 4px}.foe b{display:block;font:800 31px/1 G;color:#7c1518}.foe p{font:700 19px/1.15 A;margin-top:5px}
 </style>
 <div class="head" id="h-court"><img src="/public/images/ui/icon-crown.webp">One court, sixty seconds</div><br>
 <div class="head" id="h-how"><img src="/public/images/ui/icon-hourglass.webp">How to play</div><br>
 <div class="head" id="h-foes"><img src="/public/images/ui/icon-skull.webp">Who wants your chair</div><br>
 <div class="head" id="h-controls"><img src="/public/images/ui/icon-cleave.webp">Controls</div><br>
 <div class="strip" id="rounds">
-<div class="card"><img src="/public/images/ui/scroll.webp"><b>Rule</b><p>Make a ruling before the dial runs out</p></div>
-<div class="card"><img src="/public/images/ui/relic-horn.webp"><b>Pack</b><p>Raid the chest for relics</p></div>
-<div class="card"><img src="/public/images/ui/icon-cleave.webp"><b>Fight</b><p>Cleave, parry, dash</p></div>
-<div class="card"><img src="/public/images/ui/icon-scales.webp"><b>Weigh</b><p>Keep the scales level</p></div>
-<div class="card"><img src="/public/images/ui/sign-mercy.webp"><b>Judge</b><p>Strike hard or spare them</p></div>
-<div class="card"><img src="/public/images/ui/ending-true.webp"><b>Reign</b><p>Take your bow, next one's waiting</p></div>
+<div class="card" id="c1-rule"><img src="/public/images/ui/scroll.webp"><b>Rule</b><p>Make a ruling before the dial runs out</p></div>
+<div class="card" id="c2-pack"><img src="/public/images/ui/relic-horn.webp"><b>Pack</b><p>Raid the chest for relics</p></div>
+<div class="card" id="c3-fight"><img src="/public/images/ui/icon-cleave.webp"><b>Fight</b><p>Cleave, parry, dash</p></div>
+<div class="card" id="c4-weigh"><img src="/public/images/ui/icon-scales.webp"><b>Weigh</b><p>Keep the scales level</p></div>
+<div class="card" id="c5-judge"><img src="/public/images/ui/sign-mercy.webp"><b>Judge</b><p>Strike hard or spare them</p></div>
+<div class="card" id="c6-reign"><img src="/public/images/ui/ending-true.webp"><b>Reign</b><p>Take your bow, next one's waiting</p></div>
 </div><br>
 <div class="vs" id="foes">
-<div class="foe"><img src="/public/images/ui/face-vance.webp"><div><b>Captain Vance</b><p>Three winters of your taxes. He'd like a word.</p></div></div>
-<div class="foe"><img src="/public/images/ui/face-gorgoroth.webp"><div><b>Gorgoroth</b><p>Kneels politely. Charges less politely.</p></div></div>
-<div class="foe"><img src="/public/images/ui/face-regent.webp"><div><b>The Usurper Regent</b><p>Wants his chair back and sets the floor on fire.</p></div></div>
+<div class="foe" id="f-vance"><img src="/public/images/ui/face-vance.webp"><div><b>Captain Vance</b><p>Three winters of your taxes. He'd like a word.</p></div></div>
+<div class="foe" id="f-gorgoroth"><img src="/public/images/ui/face-gorgoroth.webp"><div><b>Gorgoroth</b><p>Kneels politely. Charges less politely.</p></div></div>
+<div class="foe" id="f-regent"><img src="/public/images/ui/face-regent.webp"><div><b>The Usurper Regent</b><p>Wants his chair back and sets the floor on fire.</p></div></div>
 </div>

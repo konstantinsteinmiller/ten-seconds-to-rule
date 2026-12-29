@@ -1,0 +1,94 @@
+{
+  "theme": {
+    "colors": {
+      "bg_color": "#130d0f",
+      "bg2_color": "#1d1513",
+      "text_color": "#f6e8c8",
+      "link_color": "#ffc94d",
+      "header_text_color": "#ffd976",
+      "button_color": "#a01c22"
+    },
+    "fonts": {
+      "font_family": "Alegreya Sans",
+      "header_font_family": "Grenze Gotisch"
+    },
+    "banner_image": "../../promotion/itch/banner-1920x680.jpg",
+    "background_image": "../../promotion/itch/background-2560x1440.jpg"
+  },
+  "cover": "../../promotion/itch/cover-1260x1000.png",
+  "description": "itch-page.html",
+  "pictures": {
+    "h-court": {
+      "file": "../../promotion/itch/h-court.png",
+      "alt": "One court, sixty seconds",
+      "width": 420
+    },
+    "c1-rule": {
+      "file": "../../promotion/itch/c1-rule.png",
+      "alt": "Rule: make a ruling before the dial runs out",
+      "width": 296
+    },
+    "c2-pack": {
+      "file": "../../promotion/itch/c2-pack.png",
+      "alt": "Pack: raid the chest for relics",
+      "width": 296
+    },
+    "c3-fight": {
+      "file": "../../promotion/itch/c3-fight.png",
+      "alt": "Fight: cleave, parry, dash",
+      "width": 296
+    },
+    "c4-weigh": {
+      "file": "../../promotion/itch/c4-weigh.png",
+      "alt": "Weigh: keep the scales level",
+      "width": 296
+    },
+    "c5-judge": {
+      "file": "../../promotion/itch/c5-judge.png",
+      "alt": "Judge: strike hard or spare them",
+      "width": 296
+    },
+    "c6-reign": {
+      "file": "../../promotion/itch/c6-reign.png",
+      "alt": "Reign: take your bow, the next one is waiting",
+      "width": 296
+    },
+    "h-foes": {
+      "file": "../../promotion/itch/h-foes.png",
+      "alt": "Who wants your chair",
+      "width": 380
+    },
+    "f-vance": {
+      "file": "../../promotion/itch/f-vance.png",
+      "alt": "Captain Vance: three winters of your taxes, he'd like a word",
+      "width": 296
+    },
+    "f-gorgoroth": {
+      "file": "../../promotion/itch/f-gorgoroth.png",
+      "alt": "Gorgoroth: kneels politely, charges less politely",
+      "width": 296
+    },
+    "f-regent": {
+      "file": "../../promotion/itch/f-regent.png",
+      "alt": "The Usurper Regent: wants his chair back and sets the floor on fire",
+      "width": 296
+    },
+    "h-how": {
+      "file": "../../promotion/itch/h-how.png",
+      "alt": "How to play",
+      "width": 280
+    },
+    "h-controls": {
+      "file": "../../promotion/itch/h-controls.png",
+      "alt": "Controls",
+      "width": 240
+    }
+  },
+  "screenshots": [
+    "../../promotion/screenshots/2-clash-wide.png",
+    "../../promotion/screenshots/4-scales-wide.png",
+    "../../promotion/screenshots/1-ruling-wide.png",
+    "../../promotion/screenshots/3-ring-of-fire-wide.png",
+    "../../promotion/screenshots/5-coronation-wide.png"
+  ]
+}
