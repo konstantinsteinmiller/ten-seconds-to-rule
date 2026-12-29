@@ -136,9 +136,12 @@
       reason = 'memory-only build'
     } else {
       if (isUsable(name)) return null
-      reason = window[name] === null || window[name] === undefined
-        ? 'accessor is ' + String(window[name])
-        : 'access threw'
+      // Reading it can throw again (an opaque origin does), so this read is guarded too.
+      try {
+        reason = window[name] ? 'access threw' : 'accessor is ' + String(window[name])
+      } catch (e) {
+        reason = 'access threw'
+      }
     }
     try {
       Object.defineProperty(window, name, {

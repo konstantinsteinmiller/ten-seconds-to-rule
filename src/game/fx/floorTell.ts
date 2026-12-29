@@ -5,7 +5,7 @@ import { TELE_RED } from './teleRing'
  * ─── Every mark on the floor ─────────────────────────────────────────────────
  *
  * Where something is about to strike, drawn in the language of the tell over
- * the machine (`teleRing.ts`), so the two read as one (owner, 2026-12-24):
+ * the attacker (`teleRing.ts`), so the two read as one:
  *
  *  - `danger`: a rim with teeth pointing in. Get out of it.
  *  - `block`: a rim of three smooth guards. It can be blocked.
@@ -13,12 +13,13 @@ import { TELE_RED } from './teleRing'
  *
  * The rim is the true reach; what is filled grows from the source out to it,
  * and the strike comes as they meet. A disc, a cone (a breath, a jet) or a
- * lane (a dash, a row of spikes) with arrows running its way; a blast's disc
- * has them too, out from its middle.
+ * lane (a dash, a row of spikes) with arrows running its way.
  *
  * Flat colour with an ink line, crisp at any size: no glow, no blur, no
- * texture. The light the old rings added burnt out to pink on a pale floor.
+ * texture. (Light that is added burns out to pink on a pale floor.)
  * One quad and one program for all of them; nothing is built in a fight.
+ * World: metres, y up, a yaw of 0 looks along +z. Another scale? Change the
+ * metre constants (rim, teeth, ink), or every line comes out hair-thin or fat.
  */
 export type TellKind = 'danger' | 'block' | 'safe'
 const KIND: Record<TellKind, number> = { danger: 0, block: 1, safe: 2 }
@@ -32,8 +33,8 @@ void main() {
 }
 `
 /**
- * The marks' own pen, for whoever draws one with a shader of their own (the
- * Masters' lines, the mini-bosses' curves and sweeps): same rim, same ink,
+ * The marks' own pen, for whoever draws one with a shader of their own (a
+ * boss's line, a curve): same rim, same ink,
  * same arrows, same front. Lengths in metres, colours straight (not yet
  * multiplied by their cover); `tellOut` writes one.
  */
@@ -223,20 +224,6 @@ export class FloorTell {
    *  `plain`: without arrows, for what goes both ways. */
   lane(long: number, half: number, halfEnd = half, plain = false): this {
     return this.form(2, [long, half, halfEnd, plain ? 1 : 0], [Math.max(half, halfEnd) + PAD, -PAD, long + PAD, 0])
-  }
-
-  /** The rectangle of floor it covers, as it lies now: `out` = x0, z0, x1, z1. */
-  covers(out: [number, number, number, number]): void {
-    const [hx, z0, z1] = this.u.uBox!.value as [number, number, number]
-    const { x, z } = this.mesh.position
-    const s = Math.sin(this.mesh.rotation.y)
-    const c = Math.cos(this.mesh.rotation.y)
-    const ex = hx * Math.abs(c)
-    const ez = hx * Math.abs(s)
-    out[0] = x + Math.min(z0 * s, z1 * s) - ex
-    out[2] = x + Math.max(z0 * s, z1 * s) + ex
-    out[1] = z + Math.min(z0 * c, z1 * c) - ez
-    out[3] = z + Math.max(z0 * c, z1 * c) + ez
   }
 
   look(kind: TellKind, color: Color): this {

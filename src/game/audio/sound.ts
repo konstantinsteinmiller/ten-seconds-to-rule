@@ -1,0 +1,160 @@
+import type { Bus, Phase } from '../sim/bus'
+import type { Reign } from '../sim/reign'
+import { LINES, type LineKey } from './lines'
+import { levelOf, notesAt, STEP_SECONDS, STEPS, type Mood } from './score'
+import { RATE, VOICES, works, type EffectName, type VoiceName } from './synth'
+import SynthWorker from './synth.worker.ts?worker&inline'
+
+export interface Volumes { music: number; sfx: number; voice: number }
+const LAST = Object.keys(VOICES).at(-1)!
+const DUCK = 10 ** (-9 / 20)
+
+/** Effects, music on the phase clock, and the Herald. Silent until the first gesture; the game never waits for it. */
+export class Sound {
+  onLine: (key: LineKey | null) => void = () => {}
+  private ctx: AudioContext | null = null
+  private out!: GainNode; private sfx!: GainNode; private impact!: GainNode; private music!: GainNode; private duck!: GainNode; private voice!: GainNode; private echo!: ConvolverNode; private bed: AudioBufferSourceNode | null = null
+  private readonly buffers = new Map<string, AudioBuffer>(); private readonly files = new Map<LineKey, Promise<ArrayBuffer | null>>(); private readonly spoken = new Map<LineKey, AudioBuffer>()
+  private phase: Phase = 'P0_DECREE'; private step = -1; private mood: Mood = 'win'; private mute = false
+  private now: { key: LineKey; src: AudioBufferSourceNode | null; until: number } | null = null; private queue: LineKey[] = []; private clock = 0; private last = new Map<string, number>()
+  private vol: Volumes = { music: 0.7, sfx: 0.9, voice: 1 }
+
+  constructor(private readonly get: () => Reign) {}
+
+  /** The sounds are worked out in a worker and join in as they come; the game does not wait for them. */
+  build(): void {
+    const keep = (name: string, data: Float32Array<ArrayBuffer>): void => { const b = new AudioBuffer({ length: data.length, sampleRate: RATE }); b.copyToChannel(data, 0); this.buffers.set(name, b); if (this.ctx) this.take(); if (name === '~' + LAST) this.full = true }
+    // Some frames allow no worker: then one sound at a time here, with room for pictures in between.
+    let alone = false
+    const here = (): void => { if (alone) return; alone = true; const all = works(); const next = (): void => { const r = all.next(); if (r.done) return; keep(...r.value); setTimeout(next, 30) }; next() }
+    try {
+      const w = new SynthWorker()
+      w.onmessage = (e: MessageEvent<{ name: string; data: Float32Array<ArrayBuffer> }>) => { keep(e.data.name, e.data.data); if (this.full) w.terminate() }
+      w.onerror = () => { w.terminate(); here() }
+    } catch { here() }
+  }
+  /** Every sound has arrived. */
+  full = false
+  private take(): void {
+    const c = this.ctx!; const l = this.buffers.get('@l'); const r = this.buffers.get('@r')
+    if (!this.echo.buffer && l && r) { const ir = c.createBuffer(2, l.length, RATE); ir.copyToChannel(l.getChannelData(0), 0); ir.copyToChannel(r.getChannelData(0), 1); this.echo.buffer = ir }
+    if (!this.bed && this.buffers.has('fire')) { this.bed = c.createBufferSource(); this.bed.buffer = this.buffers.get('fire')!; this.bed.loop = true; const g = c.createGain(); g.gain.value = 1; this.bed.connect(g); g.connect(this.duck); this.bed.start() }
+  }
+  fetchLines(match: (k: LineKey) => boolean): void { for (const k of Object.keys(LINES) as LineKey[]) if (match(k) && !this.files.has(k)) this.files.set(k, fetch(`./audio/voice/${k}.mp3`).then(r => (r.ok ? r.arrayBuffer() : null), () => null)) }
+
+  get unlocked(): boolean { return this.ctx?.state === 'running' }
+  /** Call from a gesture. */
+  unlock(): void {
+    if (!this.ctx) this.start()
+    if (this.ctx!.state !== 'running') void this.ctx!.resume().catch(() => {})
+  }
+  private start(): void {
+    const c = this.ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: RATE }); const gain = (to: AudioNode, g = 1): GainNode => { const n = c.createGain(); n.gain.value = g; n.connect(to); return n }
+    const limit = c.createDynamicsCompressor(); limit.threshold.value = -9; limit.knee.value = 6; limit.ratio.value = 12; limit.attack.value = 0.002; limit.release.value = 0.16; limit.connect(c.destination)
+    this.out = gain(limit, 0.9); this.duck = gain(this.out); this.music = gain(this.duck); this.impact = gain(this.out); this.sfx = gain(this.impact, 0.9); this.voice = gain(this.out)
+    this.echo = c.createConvolver(); this.echo.normalize = false; this.echo.connect(gain(this.duck, 0.3))
+    this.take()
+    this.volumes(this.vol)
+  }
+  volumes(v: Volumes): void { this.vol = { ...v }; if (!this.ctx) return; const t = this.ctx.currentTime; this.music.gain.setTargetAtTime(v.music ** 1.6 * 0.62, t, 0.05); this.impact.gain.setTargetAtTime(v.sfx ** 1.6, t, 0.05); this.voice.gain.setTargetAtTime(v.voice ** 1.6 * 1.15, t, 0.05) }
+  /** A hidden tab or an open pause is silent. */
+  hold(on: boolean): void { if (!this.ctx) return; if (on) void this.ctx.suspend().catch(() => {}); else if (navigator.userActivation?.hasBeenActive !== false) void this.ctx.resume().catch(() => {}) }
+
+  play(name: EffectName, o: { gain?: number; rate?: number; pan?: number; wet?: number; gap?: number } = {}): void {
+    if (!this.unlocked) return
+    const c = this.ctx!; if (o.gap && c.currentTime - (this.last.get(name) ?? -9) < o.gap) return; this.last.set(name, c.currentTime)
+    this.fire(this.buffers.get(name), this.sfx, c.currentTime, (o.gain ?? 1), o.rate ?? 1, o.wet ?? 0.16, o.pan ?? 0)
+  }
+  private fire(b: AudioBuffer | undefined, to: AudioNode, when: number, gain: number, rate: number, wet: number, pan: number): void {
+    if (!b) return
+    const c = this.ctx!; const s = c.createBufferSource(); s.buffer = b; s.playbackRate.value = rate; const g = c.createGain(); g.gain.value = gain; s.connect(g)
+    if (pan) { const p = c.createStereoPanner(); p.pan.value = Math.max(-0.8, Math.min(0.8, pan)); g.connect(p); p.connect(to); if (wet) { const w = c.createGain(); w.gain.value = wet; p.connect(w); w.connect(this.echo) } } else { g.connect(to); if (wet) { const w = c.createGain(); w.gain.value = wet; g.connect(w); w.connect(this.echo) } }
+    s.start(when)
+  }
+
+  // ── the Herald ──
+
+  /** `cut`: speak at once. Else after the line that is on. */
+  say(key: LineKey, cut = false): void {
+    if (this.mute && this.phase === 'P2_CLASH') return
+    if (cut) { this.queue = [key]; this.shut() } else this.queue = [...this.queue.slice(-1), key]
+    void this.decode(key)
+  }
+  private shut(): void { if (!this.now) return; const n = this.now; this.now = null; if (n.src && this.ctx) { try { n.src.stop(this.ctx.currentTime + 0.03) } catch { /* already over */ } } }
+  private async decode(key: LineKey): Promise<void> { this.fetchLines(k => k === key); if (this.spoken.has(key)) return; const raw = await this.files.get(key); if (raw && this.ctx && !this.spoken.has(key)) { try { this.spoken.set(key, await this.ctx.decodeAudioData(raw.slice(0))) } catch { /* the subtitle stands alone */ } } }
+  private herald(dt: number): void {
+    this.clock += dt
+    if (this.now && this.clock >= this.now.until) this.now = null
+    const next = this.queue[0]
+    if (!this.now && next) {
+      const b = this.spoken.get(next)
+      // A line that is still loading may come a blink late; the words do not wait longer than that.
+      if (!b && this.unlocked && (this.waited += dt) < 0.35) return
+      this.waited = 0; this.queue.shift(); let src: AudioBufferSourceNode | null = null
+      if (b && this.unlocked) { src = this.ctx!.createBufferSource(); src.buffer = b; src.connect(this.voice); src.start() }
+      this.now = { key: next, src, until: this.clock + (b?.duration ?? LINES[next].max * 0.85) + 0.12 }
+    }
+    this.onLine(this.now?.key ?? null)
+    if (this.ctx) this.duck.gain.setTargetAtTime(this.now?.src ? DUCK : 1, this.ctx.currentTime, this.now?.src ? 0.05 : 0.22)
+  }
+  private waited = 0
+
+  // ── one frame ──
+
+  update(dt: number): void {
+    this.herald(dt)
+    if (!this.unlocked) return
+    const r = this.get(); if (!r.running || r.waiting) { this.step = -1; return }
+    // The music reads the phase clock and is scheduled a little ahead; while the clock races only the drum runs along.
+    const c = this.ctx!; const t = r.clock.elapsed; const ahead = Math.min(STEPS - 1, Math.floor((t + 0.09) / STEP_SECONDS))
+    while (this.step < ahead) { this.step++; if (r.clock.rushing) { if (this.step % 4 === 0) this.fire(this.buffers.get('~drum'), this.music, c.currentTime, 0.4, 1 + this.step / 90, 0.2, 0); continue } const when = Math.max(c.currentTime, c.currentTime + this.step * STEP_SECONDS - t); for (const n of notesAt(this.phase, this.step, r.court, this.mood)) this.fire(this.buffers.get(`~${n.v satisfies VoiceName}`), this.music, when, n.g * levelOf(this.phase, this.mood), 2 ** (n.n / 12), n.v === 'low' || n.v === 'drum' ? 0.1 : 0.3, n.v === 'lute' ? -0.25 : n.v === 'brass' ? 0.2 : 0) }
+  }
+
+  private oath = 0
+  /** The oath, sentence by sentence, each with its picture. */
+  tell(): void { if (this.phase === 'OATH' && this.oath < 4) this.say(`oath_${++this.oath as 1 | 2 | 3 | 4}`, true) }
+
+  bind(bus: Bus): void {
+    const at = (x: number): number => x / 7
+    bus.on('phase', e => {
+      this.phase = e.phase; this.step = -1; this.queue = this.queue.slice(-1); if (e.phase === 'P0_DECREE') this.mute = false
+      if (e.phase === 'P0_DECREE') { this.say(`decree_${e.court}`, true); this.fetchLines(k => !k.startsWith('ending_') && (!/_[123]$/.test(k) || k.endsWith(`_${e.court}`) || k.startsWith('mockery'))) }
+      if (e.phase === 'OATH') { this.oath = 0; this.fetchLines(k => k.startsWith('oath_') || k === 'decree_1'); if (this.get().running) this.tell() }
+      if (e.phase === 'P5_CORONATION') this.fetchLines(k => k.startsWith('trial_') || k === 'seized' || k === 'knife')
+      if (e.phase === 'P1_SATCHEL') { this.say(`satchel_${e.court}`); this.play('creak') }
+      if (e.phase === 'P2_CLASH') { this.shut(); this.queue = []; this.play('heavy'); this.play('parry', { gain: 0.5, rate: 0.75 }); this.say(`clash_${e.court}`, true) }
+      if (e.phase === 'P3_VERDICT') this.play('stone')
+      if (e.phase === 'P4_FINISHER') { this.play('anvil', { gain: 0.8, rate: 0.8 }); this.say(this.get().needed > 1 ? 'finisher_last' : 'finisher', true); this.fetchLines(k => k.startsWith('ending_')) }
+    })
+    bus.on('second', e => { if (e.left <= 3 && this.phase !== 'P5_CORONATION') { this.play(e.left % 2 ? 'tick' : 'tock', { gain: 1.3 }) } else this.play(e.left % 2 ? 'tick' : 'tock', { gain: 0.62 }); if (e.left === 2 && this.phase === 'P0_DECREE' && this.get().picked < 0) this.say('decree_now', true) })
+    bus.on('half', e => { if (this.phase === 'P5_CORONATION') return; if (e.left % 1) this.play(e.left > 1.6 ? 'tock' : 'tick', { gain: 1.1 }); if (e.left === 1.5 || e.left === 0.5) this.play('war', { gain: 0.8 }) })
+    bus.on('zero', e => { this.play(e.phase === 'P1_SATCHEL' ? 'lid' : 'gavel'); if (e.phase !== 'P5_CORONATION') this.play('war', { gain: 0.7 }) })
+    bus.on('second', e => { if (this.phase === 'OATH' && (e.left === 7 || e.left === 5 || e.left === 2)) this.tell() })
+    bus.on('trial', e => this.say(`trial_${e.id}`, true)); bus.on('tried', e => this.say(e.done >= e.goal * 0.6 ? 'trial_good' : 'trial_poor', true))
+    bus.on('toss', () => this.play('dash', { gain: 0.5, rate: 1.3 + Math.random() * 0.3 })); bus.on('caught', e => this.play('slot', { gain: 1.1, rate: 0.9 + Math.min(12, e.n) * 0.045 }))
+    bus.on('round', () => this.play('ready', { gain: 0.8 })); bus.on('accuse', e => { if (e.right) { this.play('smash', { wet: 0.4 }); this.say('seized', true) } else this.play('jeer', { gain: 0.5, rate: 1.2 }) }); bus.on('knife', () => { this.play('hurt'); this.play('parry', { rate: 1.4 }); this.say('knife', true) })
+    bus.on('petition', e => { this.play(e.stamp ? 'seal' : 'phial', { gain: e.stamp ? 1 : 0.8, rate: 1.1 }); if (!e.right) this.play('no') })
+    bus.on('heave', e => this.play('dash', { gain: 0.55, rate: 0.85, pan: e.side * 0.5 })); bus.on('weigh', e => { this.play('stomp', { gain: 1.1, rate: 0.8, pan: e.side * 0.4 }); this.play('anvil', { gain: 0.34, rate: 1.5 - e.mass * 0.5, pan: e.side * 0.4 }) })
+    bus.on('clank', e => this.play('anvil2', { gain: 0.4, rate: 0.7, pan: e.side * 0.4, gap: 0.25 })); bus.on('pip', e => { this.play('slot', { gain: 1, rate: 0.86 + e.n * 0.045 }); if (e.full) this.play('crest', { gain: 0.9, wet: 0.5 }) })
+    bus.on('lock', () => this.say('locked', true))
+    bus.on('pick', () => this.play('pick'))
+    bus.on('seal', e => { this.mute = e.id === 'ignore'; this.play('seal'); this.say(e.id === 'silence' ? 'silence' : `seal_${e.id}`, true) })
+    bus.on('relic', e => this.play(e.on ? 'slot' : 'unslot'))
+    bus.on('refused', () => this.play('no', { gap: 0.12 }))
+    bus.on('swing', e => this.play((['swing', 'swing2', 'heavy'] as const)[e.combo]!, { rate: 0.95 + Math.random() * 0.1 }))
+    bus.on('hit', e => this.play(e.heavy ? 'smash' : Math.random() < 0.5 ? 'hit' : 'hit2', { pan: at(e.x), rate: 0.95 + Math.random() * 0.1 }))
+    bus.on('parryUp', () => this.play('guard')); bus.on('parried', e => this.play(e.perfect ? 'perfect' : 'parry', { wet: 0.4 })); bus.on('dash', () => this.play('dash'))
+    bus.on('hurt', () => this.play('hurt')); bus.on('windup', e => { if (e.kind !== 'drag') this.play('gather', { gain: e.kind === 'pendulum' ? 0.8 : 1 }) })
+    bus.on('land', e => { if (e.kind === 'slam') this.play('slam', { wet: 0.4 }); else if (e.kind === 'charge') this.play('rush'); else if (e.kind === 'sigils') this.play('sigil', { pan: at(e.x), gap: 0.05 }); else if (e.kind === 'ember') this.play('ember', { pan: at(e.x) }); else this.play('heavy', { rate: 0.72, gain: 1.2 }) })
+    bus.on('broken', () => { this.play('crack', { wet: 0.4 }); this.say('broken', true) }); bus.on('down', () => { this.play('fall', { wet: 0.4 }); this.say('down', true) }); bus.on('up', () => this.play('rise'))
+    bus.on('horn', () => this.play('horn', { wet: 0.5 })); bus.on('phial', () => this.play('phial')); bus.on('ignite', () => this.play('ignite')); bus.on('drag', () => this.play('drag')); bus.on('heal', () => this.play('heal', { gap: 0.2 }))
+    bus.on('outcome', e => this.say(`verdict_${e.outcome}`, true)); bus.on('sigilOpen', () => this.play('ready', { wet: 0.4 })); bus.on('sigil', () => this.play('crest', { wet: 0.5 }))
+    bus.on('beat', e => { if (e.grade === 'miss') this.play('miss'); else { this.play(e.grade === 'perfect' ? 'anvil2' : 'anvil', { wet: 0.4 }); this.play('smash') } })
+    bus.on('sentence', e => {
+      this.mood = !e.won ? 'loss' : e.ending === 'IRON_TYRANT' ? 'iron' : 'win'
+      this.play(e.won ? (e.ending === 'IRON_TYRANT' ? 'murmur' : 'cheer') : 'jeer', { wet: 0.4 })
+      this.say(e.ending ? ({ TRUE_SOVEREIGN: 'ending_true', IRON_TYRANT: 'ending_iron', SHATTERED_CROWN: 'ending_shattered' } as const)[e.ending] : !e.won ? (this.get().retries % 2 ? 'mockery_2' : 'mockery_1') : e.botched ? 'botched' : e.mercy ? 'win_spare' : 'win_execute', true)
+    })
+    bus.on('second', e => { if (this.phase === 'P5_CORONATION' && e.left % 3 === 0 && this.get().sentence) this.play(this.mood === 'loss' ? 'jeer' : this.mood === 'iron' ? 'murmur' : 'cheer', { gain: 0.55, rate: 0.94 + Math.random() * 0.12, wet: 0.4 }) })
+  }
+}

@@ -1,159 +1,61 @@
-# Mega Droid
+# Ten Seconds to Rule
 
-A casual first-person **action-exploration** game for the web. You play
-Flux, a pearl-white combat android with amber eye-lights behind a dark
-visor and a cannon for a forearm. You beam into machine-infested sectors,
-explore rooms and corridors, blast rogue robots with a charge buster, open
-supply chests, finish missions, level up and wire your skill circuits.
-Beating a sector's Core Master copies its special weapon.
+You're king, everybody wants your chair, and every decision takes exactly ten
+seconds. Make a ruling, raid the chest, win the duel, pass the sentence. Three
+challengers, three trials, three endings, about five minutes per reign.
 
-It follows the Blades-style exploration loop (maps, enemies, quests,
-leveling, skills) without the town building and the endless dungeon, with
-the chibi proportions of late-80s / early-90s console action games, rebuilt
-as rounded low-poly models.
+A 3D browser game made for a game jam with the theme "10 Seconds". It runs on
+desktop and phones, in both orientations, with no download and no account.
 
-Built with Vue 3 + TypeScript + three.js. It ships to CrazyGames, Playgama
-(and YouTube Playables through it), Poki, GamePix, GameMonetize,
-GameDistribution, Yandex, Glitch, itch.io and Wavedash from one codebase.
-
----
+- **Store texts, how to play, controls:** [description.md](description.md)
+- **Game design:** [GDD.md](GDD.md)
+- **Look:** [art-style.md](art-style.md)
+- **Credits and licences:** [CREDITS.md](CREDITS.md)
 
 ## Quick start
 
+Needs Node 22.18 or newer (the asset scripts are TypeScript run by Node) and pnpm.
+
 ```bash
 pnpm install
-pnpm dev          # http://localhost:2194 (check the tab title says "Mega Droid")
-pnpm test         # 458 unit, integration and simulation tests
-pnpm type-check   # vue-tsc
-pnpm build        # type-check + production build
-pnpm build:crazy-web | build:playgama | build:poki | build:gamepix | …
-pnpm playgama:audit # YouTube Playables fit audit of the Playgama archive
+pnpm dev          # http://localhost:2610
+pnpm test         # rules, figures, z-fighting, triangle budget, voices
+pnpm type-check
+pnpm build        # type-check + dist/
+pnpm build:itch   # the same, packed as ten-seconds-to-rule-<version>.zip
 ```
 
-`build:playgama` writes its own folder, never `dist/`:
-`dist-playgama/mega-droid-playgama.zip` (a real PKZIP of
-`dist-playgama/game/`), which is also the YouTube Playables submission. Its
-release gates (`tools/playgama-release/`) fail the build if another portal, dev
-tooling or an external host ships in it.
+The zip has `index.html` at its root and loads nothing from other servers, so
+it can be uploaded to itch.io as it is.
 
-The game starts right in the first mission. There is no menu.
+Add `?tier=low` to the address to force the light picture for weak devices. The
+game switches to it by itself when frames get slow.
 
-### Playtests and the level lab
+## How it is built
+
+Vue 3 for the interface, three.js for the hall, Web Audio for sound, TypeScript
+throughout.
+
+| Folder | What is in it |
+|---|---|
+| `src/game/sim` | The rules. No graphics, fixed 60 steps a second, same input = same result |
+| `src/game/stage` | The hall, the figures, their movement, camera and effects |
+| `src/game/audio` | Music, effects and the Herald's voice |
+| `src/components` | The interface |
+| `scripts/models` | Builds the hall and packs all models into one file |
+| `tools/sculpt` | Sculpts the figures in Blender and makes the light versions |
+| `tools/motion` | Turns motion capture into the game's movements |
+| `tools/art-desk` | Queue for the painted interface art |
+| `tests` | Vitest |
+
+Store pictures: `node scripts/screenshots.mjs` (dev server running) and
+`python scripts/promo/covers.py` write into `promotion/`.
+
+After a change to the hall or a figure, pack the models again:
 
 ```bash
-pnpm dev:playtest                  # http://127.0.0.1:2195, no HMR, no reloads
-pnpm dev:playtest -- --port 44123
+node --experimental-strip-types scripts/models/bake.ts
 ```
 
-`pnpm dev` pushes every file edit into the open page, and a full reload in the
-middle of a fight loses the run. For playtests (by hand or by a bot, while
-someone else edits the tree) use `dev:playtest`: the same Vite config with HMR
-and the file watcher off, and the live leaderboard blanked
-(`VITE_LEADERBOARD_URL` / `VITE_LEADERBOARD_SECRET` are in `.env`, so a
-finished test mission would otherwise post a real score). Modules already
-loaded stay as they were; restart the server and reload to pick up edits.
-
-`#/boss-lab` is the dev-only boss lab: a boss with his real AI and attacks, a
-button for each attack and move, his triangle count, and the sculpted model
-next to the one drawn in code (`?boss=blazeMaster&view=both&play=fireWave`).
-The sculpt is built by the scripts in `tools/blender`.
-The lab also shows the Crimson, the Steel Hound and Flux. The first two are in
-the game with the switch below (the tutorial's window fight, Blaze's challenge
-room); Flux's sculpt is for review only.
-
-`#/fight-analysis` shows how you play the boss fights. On the dev server every
-boss and mini-boss fight played by hand is added to `tests/boss-fights.csv`
-when it ends: when it began, how long it took in simulated time, dodges,
-blocks, parries, damage per second, perfect charges and more. The page lists
-and compares them and says whether the player is skilled. No build contains it.
-The boss itself is sampled too, every five seconds of play, at half health and
-at the start and end (`tests/boss-fights-samples.csv`): its health, pause, speed,
-reach, aim and damage as the live skill score sets them, and the real distance.
-**Boss stats: open** in a fight's row shows them beside today's tables.
-With `VITE_APP_HD_BOSSES=true` in `.env` the game itself shows the sculpted
-bosses too, where one exists; without that line every boss is the one drawn in
-code and none of their model files ship. Each scene fetches the models of
-the bosses it shows before it is built, a weak device the light version
-(`src/assets/models/lite`), a medium one too once it has been seen running
-under 35 fps (`src/game/engine/lightModels.ts`, `?perf=models-light` /
-`models-full` pins it); the Lab hall's holograms and Dr. Vex's projection in
-the tutorial are the light ones on every device; the little clones of the Scrapyard Master and
-the Volt Master have one of their own (`small`). To measure: `?perf=boss-drawn`
-(the drawn bosses), `?perf=boss-full` (every device gets the full sculpt).
-
-The scrap pup is sculpted too (`tools/blender/scrap_pup.py`): one version for
-strong devices, a lighter one for the rest. `#/models?m=pup` shows both beside
-the one drawn in code, `?perf=pup-drawn` plays with that one.
-
-`#/levels` is the dev-only level lab. Its Play button, or an address typed by
-hand, `#/?level=stage&sector=magnet&seed=0&plevel=19`, boots straight into
-that level, ahead of a resume point and ahead of the first-run intro and
-tutorial, also on a fresh browser profile. It plays on a save sandbox: nothing
-it does is written. Changing the address to another level in the same tab
-reloads the page.
-
-## Highlights
-
-- **No art payload.** Flux, 7 machine archetypes, 6 Core Masters, NPCs and
-  props are rounded low-poly rigs built in code, with toon shading and
-  inverted-hull outlines. Levels are procedural sector maps. The only bitmaps
-  are the app icons.
-- **Synthesized audio.** Around 40 chiptune SFX recipes and a procedural
-  composer, one original track per sector. All of it runs on one shared
-  AudioContext, so the ad, pause and mute gates cover everything.
-- **Drop-in overrides.** A file named after a sound, a music track or a level
-  texture replaces the procedural version at build time, with no code change.
-  See [`sound-todo.md`](./sound-todo.md) and [`art-todo.md`](./art-todo.md).
-- **Combat:** shoot on press, charge while held (with a perfect-release
-  window), shield block and a timed parry, slide with i-frames, soft lock-on.
-  Telegraph rings: orange = block, white = parry window, red = dodge.
-- **Progression:** XP levels with a stat pick, three skill circuit boards
-  (18 nodes), gear in 6 sockets with rarities and affixes, Workshop
-  upgrades, special weapons that rank up with use.
-- **One save blob** (`mega_droid_state`) behind a SaveManager with
-  per-portal cloud strategies, including a resumable mid-mission snapshot.
-  Saves from before the rename (`mega_adventure_*` keys) move onto the new
-  keys once, on boot and on the first cloud read (`src/legacyKeys.ts`).
-- **39 languages** (the Playgama + Wavedash portal set), including RTL Arabic, Greek and Simplified + Traditional Chinese, with a parity test.
-
-## Where things are
-
-| Path | What |
-| --- | --- |
-| `src/game/engine` | renderer, the single fixed-step loop, input |
-| `src/game/models` | the procedural rigs and the rounded-shape kit |
-| `src/game/world` | map generator, navigation (A*, line of sight), level meshes, textures |
-| `src/game/sim` | the mission (player, AI, bosses, weapons, objectives) and the hub |
-| `src/game/data` | enemies, skills, items, weapons, sectors, quests, progression |
-| `src/game/audio` | synth SFX and the music sequencer |
-| `src/game/flow.ts` | mission start / finish, rewards, the ad break before results |
-| `src/components/hud`, `hub`, `modals` | the Vue UI |
-| `src/platforms`, `src/utils/save`, `src/use/useAds*` | portal SDKs, saves, ads |
-
-## Docs
-
-- [`GDD.md`](./GDD.md): the design.
-- [`game-implementation-plan.md`](./game-implementation-plan.md): build order
-  and resume notes.
-- [`PERF-LEDGER.md`](./PERF-LEDGER.md): measured perf changes and the
-  procedure (`scripts/perf-mission.mjs`).
-- `scripts/portal-qa.mjs`: portal-signal checks on a BUILT bundle (mute at
-  boot, unmute, tab-away freeze, menu entry) with a stubbed SDK.
-- [`description.md`](./description.md): store copy.
-- [`store-art/poki/`](./store-art/poki/README.md): the Poki thumbnail,
-  rendered from the rig (`node scripts/render-thumbnail.mjs`).
-
-## Originality
-
-Every character, enemy, level, name, tune and sound is original. The look is
-a homage to an era, not a copy of any game.
-
----
-
-## License
-
-Source-available, not open source: see [LICENSE](LICENSE). You may read,
-copy and run the code for yourself, non-commercially. Publishing the game or
-anything made from it, commercial use, competing clones and re-skins, and
-using its names, characters or assets are not allowed without written
-permission. The open-source libraries it uses keep their own licenses.
+What was decided along the way and what is still open:
+[outstanding-decisions.md](outstanding-decisions.md).

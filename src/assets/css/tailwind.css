@@ -1,7 +1,0 @@
-@import "tailwindcss";
-/* Not markup: package scripts and their log text. Tailwind read one script
-   name there as an arbitrary property and put a rule named after another
-   portal into every build's CSS. */
-@source not "../../../package.json";
-@source not "../../../scripts";
-@source not "../../utils/playgamaLeaderboard.ts";

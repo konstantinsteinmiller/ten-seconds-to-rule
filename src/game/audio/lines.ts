@@ -1,0 +1,58 @@
+/** Every line of the Court Herald: subtitle and recording share one text. Plain data, also read by scripts/voice. */
+export type Tone = 'neutral' | 'calm' | 'warm' | 'cheeky' | 'excited' | 'urgent' | 'shout' | 'menacing' | 'sad' | 'deadpan' | 'laugh'
+export interface Line { text: string; tone: Tone; /** longest useful length in seconds */ max: number; /** how the engine should read it, when the text alone misleads it */ say?: string }
+
+const line = (text: string, tone: Tone, max: number, say?: string): Line => ({ text, tone, max, say })
+
+export const LINES = {
+  oath_1: line('The old king is dead. You were the first to sit down.', 'neutral', 3.0),
+  oath_2: line('By our law, a ruler gets ten seconds for everything.', 'calm', 2.9),
+  oath_3: line('And whoever you wrong may fight you for the crown.', 'menacing', 2.9),
+  oath_4: line('Three are waiting. Rule well!', 'cheeky', 2.2),
+  trial_tithe: line('Tribute! Catch the gold. Mind the tomatoes!', 'excited', 3.2),
+  trial_traitors: line('Traitors in the hall! Point at the one who does not join in!', 'urgent', 3.6),
+  trial_petitions: line('Petitions! Stamp the crown, burn the forgeries!', 'excited', 3.2),
+  trial_good: line('Well ruled! The hall is pleased with you.', 'warm', 3.0),
+  trial_poor: line('The hall has seen better. So have I.', 'deadpan', 3.0),
+  seized: line('Seize that one!', 'shout', 1.5),
+  knife: line('A knife! Too slow, sire!', 'urgent', 2.0),
+  decree_1: line('Captain Vance, sire! Three winters of iron tax, and his knights go hungry. Your ruling?', 'neutral', 6.9),
+  decree_2: line('Gorgoroth the Kneeler! His people froze outside your gate. He begs for a home. Rule!', 'excited', 6.9, 'Gorgo-roth the Kneeler! His people froze outside your gate. He begs for a home. Rule!'),
+  decree_3: line('The Regent ran this hall for ten years, and wants it back. Speak, while it is still yours!', 'urgent', 6.9),
+  decree_now: line('Decree! Now!', 'shout', 1.8),
+  silence: line('Silence? By the law, that is an insult. He draws!', 'deadpan', 4.2),
+  seal_forgive: line('Mercy on iron! But the dead stay dead. Vance demands the blade.', 'warm', 5.0),
+  seal_levy: line('Double! Vance throws down his glove. He will fight you for the crown.', 'cheeky', 5.2),
+  seal_ignore: line('Ignored! Vance draws. And you may fight without my voice.', 'deadpan', 4.8),
+  seal_sanctuary: line('Sanctuary! But the horned trust no crown they have not tested.', 'warm', 4.8),
+  seal_ember: line('Trial by ember! He accepts. Everything will be faster.', 'excited', 4.4),
+  seal_vault: line('You take their gold? Gorgoroth is not kneeling any more.', 'cheeky', 4.6, 'You take their gold? Gorgo-roth is not kneeling any more.'),
+  seal_ash: line('A crown of ash. It burns both ways. The Regent draws.', 'menacing', 4.8),
+  seal_stone: line('A mandate of stone. Now let the Regent try to push.', 'calm', 4.4),
+  seal_mercy: line('Mercy? The Regent laughs, and draws. Use the flat of the blade.', 'warm', 5.0),
+  satchel_1: line('Open the chest, before the iron remembers its lock.', 'neutral', 4.2),
+  satchel_2: line('Choose well. The lid is not patient.', 'cheeky', 3.2),
+  satchel_3: line('Last call at the vault. Take what keeps you breathing.', 'urgent', 4.0),
+  locked: line('Locked!', 'shout', 1.2),
+  clash_1: line('Ten seconds! Break his guard!', 'shout', 2.8),
+  clash_2: line('Horns down! Break his guard!', 'shout', 2.8),
+  clash_3: line('The hall burns! Hold the throne!', 'shout', 3.2),
+  broken: line('His guard is broken!', 'excited', 1.9),
+  down: line('The crown is down!', 'urgent', 1.7),
+  verdict_flawless: line('Not a scratch! Not one! Mark it in the book, and mark it in gold.', 'excited', 5.6),
+  verdict_bloodied: line('The ruler bleeds, and still the ruler stands. The hall takes note.', 'neutral', 5.4),
+  verdict_cornered: line('No victory. No defeat. The hall does not like a question.', 'menacing', 5.4),
+  verdict_fallen: line('They saw you fall. Now they want to see you rise.', 'sad', 4.8),
+  finisher: line('Pass sentence!', 'shout', 1.8),
+  finisher_last: line('Two blows, sire, or the chair is his!', 'urgent', 3.2),
+  win_execute: line('It is done! Kneel, all of you! Kneel, and cheer!', 'shout', 4.8),
+  win_spare: line('Spared! By the flat of the blade! Long may that hand rule!', 'excited', 5.0),
+  botched: line('A botched sentence! He gets up, sire. He gets up!', 'urgent', 4.4),
+  mockery_1: line('Oh dear. Oh dear, oh dear. Somebody fetch a smaller crown.', 'laugh', 5.4),
+  mockery_2: line('Ten seconds to rule. You needed eleven.', 'deadpan', 4.2),
+  ending_true: line('Three courts, one crown, and a hall that kneels because it wants to. Long live the True Sovereign!', 'excited', 7.4),
+  ending_iron: line('They kneel. They all kneel. Listen how quiet it is. Hail, the Iron Tyrant.', 'menacing', 7.2),
+  ending_shattered: line('The crown is in pieces. Thirteen. I counted. The hall is empty. Court is closed.', 'sad', 7.4),
+} satisfies Record<string, Line>
+
+export type LineKey = keyof typeof LINES

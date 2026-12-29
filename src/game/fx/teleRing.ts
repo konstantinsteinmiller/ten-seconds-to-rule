@@ -1,11 +1,10 @@
 import { Color, CustomBlending, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, type Object3D } from 'three'
 
 /**
- * ─── The tell over an attacking machine ──────────────────────────────────────
+ * ─── The tell over an attacker ─────── ──────────────────────────────────────
  *
  * It closes as the attack comes, and says what to do about it, by its colour
- * and by its shape (owner, 2026-12-24: the old plain ring looked low effort;
- * its clean read stays):
+ * and by its shape:
  *
  *  - orange, three smooth guards that turn and close to a whole ring: block it;
  *  - white, the guards locked onto the mark, a glint and a ring of light out of
@@ -21,13 +20,13 @@ export const TELE_RED = new Color('#ff2d3f')
 export const TELE_WHITE = new Color('#ffffff')
 
 /** The closed ring's radius for a ring of `size` 1 (m), and how much wider it opens. */
-export const TELE_CLOSED = 0.42
+const CLOSED = 0.42
 const OPEN = 1.8
 /** Room round the ring for its glow and the glint, in closed radii. */
 const ROOM = 0.6
 /** The closed ring's largest radius on screen, and how high its top may stand (1: half the screen's height, its top edge). */
-export const TELE_CAP = 0.2
-export const TELE_TOP = 0.74
+const CAP = 0.2
+const TOP = 0.74
 
 const VERT = /* glsl */`
 uniform float uSize;
@@ -39,9 +38,9 @@ void main() {
   float d = max(0.3, -mv.z);
   float up = projectionMatrix[1][1] / d;
   // Close up it stays small enough to read whole...
-  float size = min(uSize, ${TELE_CAP.toFixed(2)} / up);
-  // ...and in view, under the top edge, however tall its machine stands over him
-  if (mv.z < 0.0) mv.y = min(mv.y, (${TELE_TOP.toFixed(2)} / up) - size);
+  float size = min(uSize, ${CAP.toFixed(2)} / up);
+  // ...and in view, under the top edge, however tall the attacker stands over him
+  if (mv.z < 0.0) mv.y = min(mv.y, (${TOP.toFixed(2)} / up) - size);
   mv.xy += vP * size;
   gl_Position = projectionMatrix * mv;
 }
@@ -121,17 +120,16 @@ export const makeTeleRing = (): Object3D => {
   return m
 }
 
-/** Update a tell: `k` = 0 at the start … 1 at the impact; the last `parryWindow01` of it is the
- *  perfect block (0: never white: a shooter's, whose shot flashes itself as it comes). */
+/** Update a tell: `k` = 0 at the start … 1 at the impact; the last `parryWindow01` of it is the perfect block. */
 export const setTeleRing = (ring: Object3D, k: number, red: boolean, parryWindow01: number, size: number): void => {
   const u = (ring as Ring).material.uniforms
   const closing = Math.min(1, Math.max(0, k))
-  const inParry = !red && parryWindow01 > 0 && closing >= 1 - parryWindow01
+  const inParry = !red && closing >= 1 - parryWindow01
   ;(u.uColor!.value as Color).copy(inParry ? TELE_WHITE : red ? TELE_RED : TELE_ORANGE)
   u.uK!.value = closing
   u.uRed!.value = red ? 1 : 0
-  u.uHit!.value = inParry ? (closing - 1 + parryWindow01) / parryWindow01 : -1
-  u.uSize!.value = size * TELE_CLOSED
+  u.uHit!.value = inParry ? (parryWindow01 > 0 ? (closing - 1 + parryWindow01) / parryWindow01 : 1) : -1
+  u.uSize!.value = size * CLOSED
   u.uHalf!.value = 1 + (1 - closing) * OPEN + ROOM
   ring.visible = true
 }

@@ -1,54 +1,40 @@
-# Mega Droid
+# Ten Seconds to Rule: store texts
 
-## Short description (138 / 150 chars)
+## Short description (max 150 characters)
 
-Beam into robot-infested sectors as Flux, a pearl-white combat android. Blast
-machines, loot gear, upgrade circuits and copy boss weapons!
+You're king and everybody wants your chair. Ten seconds to rule, ten to pack, ten to win the duel. How long can you keep the crown?
 
-## Description (451 / 500 chars)
+## Description (max 500 characters)
 
-Rogue machines have overrun the city's sectors, and only Flux can take
-them back. Beam into each sector, explore rooms and corridors, and blast
-Hardhats, drones and brutes with your charge cannon. Hold to charge, release
-at the perfect moment for a critical hit, raise your shield to block, and
-parry right as the ring closes. Open supply chests for new gear, level up,
-wire your skill circuits, and defeat each Core Master to copy its special
-weapon.
+So you're king now. Cool! Bad news: anyone you treat unfairly can fight you for the crown, and three of them are already in your hall. Everything here runs on ten seconds. Ten to make a ruling, ten to raid the chest, ten to smash their guard in a sword fight. Parry a knight captain, dodge a giant horned fiend, then face the old Regent who really wants his chair back. Between fights your people throw gold at you. And tomatoes. Be nice, be a tyrant, find all three endings!
 
 ## How to play
 
-**Touch:** drag the left side of the screen to move, drag the right side to
-look around, and tap the floor to walk there. In combat, tap to shoot, hold
-to charge and release to fire. Use the shield button to block and the arrow
-button to slide.
+1. **Make a ruling.** Somebody walks in with a problem and you get ten seconds. Every answer changes the coming fight and how your people see you. Say nothing and they get really angry.
+2. **Raid the chest.** Grab two relics before the lid slams shut. More healing? A longer dash? A war horn? Your call.
+3. **Win the duel.** Break their guard before the dial hits zero. Red teeth on the floor mean get out of there. Orange guards mean parry, and if you hit it right as they lock, that's a perfect one.
+4. **Not a scratch on you?** A golden sigil pops up right after the fight. Hit it fast for bonus score.
+5. **Keep the scales level.** The whole court dumps gold and iron on the scales. Press left or right to hold them level and your next strike gets a lot easier.
+6. **Pass the sentence.** A ring closes in three times. Strike when it lands, with the blade or with the flat of it if you'd rather let them live. Miss all three and it gets embarrassing.
+7. **Play the trials.** Between the courts you catch gold and dodge tomatoes, find the traitor in the crowd or burn forged letters. Do well and you get some health back.
+8. **Do it all again.** Three challengers, three endings, and the next reign brings a different trial.
 
-**Keyboard and mouse:** WASD or the arrow keys move and the mouse looks
-around (click the game to take control of the camera; Esc gives the mouse back
-and pauses). Left click shoots: hold to charge, release to fire. The right
-mouse button or Shift blocks, Space or Q slides, 1 and 2 fire special weapons,
-H uses Repair Gel, E interacts, B beams out and Tab switches target.
+## Controls
 
-## Features
+| | Keyboard and mouse | Touch |
+|---|---|---|
+| Move | **W A S D** or arrow keys | Drag on the left side |
+| Cleave | Left click or **J** | Cleave button |
+| Parry | Right click or **K** | Parry button |
+| Dash | **Space** or **Shift** | Dash button |
+| Pick a ruling or relic | **1** to **6**, or click | Tap |
+| Seal your ruling, close the chest | **Shift**, **Space** or **Enter** | Tap the ruling again, tap the close button |
+| Use a relic in the fight | **1** to **3** | Tap the relic |
+| Golden sigil | **E** or left click | Tap it |
+| Scales | Hold **A** or **D** | Hold the left or right half |
+| Sentence: blade / spare | **E** or left click / **Q** or right click | Tap the button |
+| Trials | **A** and **D** to choose, **Shift** to point at the traitor | Tap |
+| Skip the intro | **Shift** | Tap Skip |
+| Pause | **Esc** or **P** | Pause button |
 
-- First-person exploration of procedurally built sectors: every job is a new
-  map.
-- A charge cannon with a perfect-release window, shield block and parry, a
-  dodge slide and soft lock-on.
-- 7 machine types and 6 Core Master boss fights, each with its own attack
-  patterns and a weakness.
-- Special weapons copied from beaten bosses: fire, ice, lightning, wind and
-  scrap.
-- XP levels, three skill circuit boards with 18 skills, and gear with
-  rarities, affixes and Workshop upgrades.
-- A story mission per sector plus endless repeatable jobs: hunt, recover,
-  rescue, supply and purge.
-- Progress saves automatically, and an unfinished mission resumes where you
-  left it.
-- 39 languages, plays in portrait or landscape, and runs well on phones.
-
-## Tags
-
-action, adventure, robots, shooter, first-person, rpg, loot, casual, 3d
-
-## Youtube hashtags
-#MegaDroid #IndieGame #ActionGame #BrowserGame #GameTrailer #megamanx #megaman #megaman-like #3d #fps #fpsgames #fpsgames #fpsgaming #action #rpg #rpggames #indiedev #oldschool #platformer #freegames #webgames #webgame #elderscrollsblades #mission 
+The keys sit in the same place on every keyboard, so on AZERTY you move with Z Q S D.
