@@ -11,7 +11,7 @@ const slots = (h: Hud): (RelicId | null)[] => Array.from({ length: h.slots }, (_
 <template lang="pug">
 .satchel(:class="{ shut: hud.rushing, hint: hud.hint === 'relic', no: hud.refused.relic % 2, no2: hud.refused.relic && !(hud.refused.relic % 2) }")
   .tiles
-    button.tile(v-for="(v, i) in hud.vault" :key="v.id" type="button" :class="{ on: hud.slotted.includes(v.id), chained: v.chained, full: !hud.slotted.includes(v.id) && hud.slotted.length >= hud.slots }" :aria-pressed="hud.slotted.includes(v.id)" :disabled="hud.rushing" @click="engine.toggle(v.id)")
+    button.tile.lifts(v-for="(v, i) in hud.vault" :key="v.id" type="button" :class="{ on: hud.slotted.includes(v.id), chained: v.chained, full: !hud.slotted.includes(v.id) && hud.slotted.length >= hud.slots }" :aria-pressed="hud.slotted.includes(v.id)" :disabled="hud.rushing" @click="engine.toggle(v.id)")
       Key.cap(:engine="engine" :hud="hud" :code="`Digit${i + 1}`")
       span.pic
         Pic(:name="v.id")
@@ -68,9 +68,9 @@ const slots = (h: Hud): (RelicId | null)[] => Array.from({ length: h.slots }, (_
     border: calc(var(--u) * 1.3) solid transparent
     border-image: var(--plate-iron) 52 fill / calc(var(--u) * 1.8) / 0
   &:hover, &:focus-visible
-    translate: 0 calc(var(--u) * -0.7)
+    --lift: calc(var(--u) * 0.7)
   &.on
-    translate: 0 calc(var(--u) * -1.2)
+    --lift: calc(var(--u) * 1.2)
     &::before
       border-image-source: var(--plate-iron-on)
   &.full .pic, &.chained .pic
@@ -136,10 +136,13 @@ const slots = (h: Hud): (RelicId | null)[] => Array.from({ length: h.slots }, (_
   &:hover, &:focus-visible
     border-image-source: var(--plate-crimson-on)
 .hint .tile:not(.on)
-  animation: beckon 1.5s ease-in-out infinite
+  animation: deal 0.36s cubic-bezier(0.2, 1.3, 0.4, 1) backwards, beckon 1.5s ease-in-out infinite
   @for $i from 2 through 6
     &:nth-child(#{$i})
-      animation-delay: #{$i * 0.12}s
+      animation-delay: #{$i * 0.04}s, #{$i * 0.12}s
+  &:hover, &:focus-visible
+    --bob: calc(var(--u) * 0.9)
+    animation-play-state: running, paused
 .no .slot
   animation: no 0.3s
 .no2 .slot

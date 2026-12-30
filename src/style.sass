@@ -240,6 +240,21 @@ button:focus-visible, input:focus-visible
       width: calc(var(--u) * 11)
       height: calc(var(--u) * 11)
       animation: clank 0.3s cubic-bezier(0.3, 2, 0.5, 1) 0.14s backwards
+// Something to choose that rises by --lift under the pointer. It goes on catching the pointer over the place it rose from, and half a lift
+// below that: otherwise its lower edge leaves the pointer behind, it falls, is met again, and jitters (scripts/hover.mjs watches for it).
+.lifts
+  --lift: 0px
+  --bob: 0px
+  position: relative
+  translate: 0 calc(var(--lift) * -1)
+  &::after
+    content: ''
+    position: absolute
+    inset: 0 0 calc(var(--lift) * -1.5 - var(--bob))
+    z-index: -1
+  // Neighbours may bob up to it, but not over it.
+  &:hover, &:focus-visible
+    z-index: 1
 @keyframes slam
   from
     transform: translateY(105%)

@@ -13,7 +13,7 @@ const roll = has('scroll') ? { '--roll': `url("${new URL(ui('scroll'), document.
 
 <template lang="pug">
 .decrees(:class="{ chosen: hud.picked >= 0, sealed: !!hud.decree, hint: hud.hint === 'decree' && hud.picked < 0, no: hud.refused.relic % 2, no2: hud.refused.relic && !(hud.refused.relic % 2), plain: !has('scroll') }" :style="roll")
-  button.card(v-for="(id, i) in DECREES[hud.court]" :key="id" type="button" :class="{ on: hud.picked === i, off: hud.decree && hud.decree !== id }" :aria-pressed="hud.picked === i" @click="engine.pick(i)")
+  button.card.lifts(v-for="(id, i) in DECREES[hud.court]" :key="id" type="button" :class="{ on: hud.picked === i, off: hud.decree && hud.decree !== id }" :aria-pressed="hud.picked === i" @click="engine.pick(i)")
     Key.cap(:engine="engine" :hud="hud" :code="`Digit${i + 1}`")
     span.emblem
       Pic(:name="`decree-${id}`")
@@ -67,9 +67,9 @@ const roll = has('scroll') ? { '--roll': `url("${new URL(ui('scroll'), document.
     border: calc(var(--u) * 5) solid transparent
     border-image: var(--roll) 14% 17% 14% 17% fill / calc(var(--u) * 4.6) calc(var(--u) * 5) / 0
   &:hover, &:focus-visible
-    translate: 0 calc(var(--u) * -0.9)
+    --lift: calc(var(--u) * 0.9)
   &.on
-    translate: 0 calc(var(--u) * -2.2)
+    --lift: calc(var(--u) * 2.2)
   &.off
     opacity: 0
     translate: 0 calc(var(--u) * 3)
@@ -133,12 +133,16 @@ const roll = has('scroll') ? { '--roll': `url("${new URL(ui('scroll'), document.
     white-space: nowrap
   &.pressed
     animation: stamp 0.26s cubic-bezier(0.3, 1.8, 0.5, 1)
+// The call to choose holds still on the card somebody is at. (`deal` stays in the list, or it would be dealt again.)
 .hint .card
-  animation: beckon 1.5s ease-in-out infinite
+  animation: deal 0.42s cubic-bezier(0.2, 1.3, 0.4, 1) backwards, beckon 1.5s ease-in-out infinite
   &:nth-child(2)
-    animation-delay: 0.2s
+    animation-delay: 0.07s, 0.2s
   &:nth-child(3)
-    animation-delay: 0.4s
+    animation-delay: 0.14s, 0.4s
+  &:hover, &:focus-visible
+    --bob: calc(var(--u) * 1.1)
+    animation-play-state: running, paused
 .no
   animation: no 0.3s
 .no2
@@ -177,7 +181,7 @@ const roll = has('scroll') ? { '--roll': `url("${new URL(ui('scroll'), document.
     &::before
       border-image: var(--plate-vellum) 52 fill / calc(var(--u) * 1.8) / 0
     &.on
-      translate: 0 0
+      --lift: 0px
       scale: 1.02
       &::before
         border-image-source: var(--plate-vellum-on)
