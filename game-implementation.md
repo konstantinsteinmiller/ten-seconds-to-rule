@@ -181,3 +181,11 @@ fallback (`ten-seconds-to-rule-1.0.0.zip`, source in `round1-source.zip`).
 - **The joust.** Numbers in `LISTS` in `data.ts` (`good`, `edge`, `late`, `guard`, `pull`). A simulated thumb that lands 0.45 m beside the middle of the ring threw the three of them in 13, 1 and 0 of 100 jousts before, in 100, 96 and 100 now. The lance follows a finger as it moves on the screen (`grip` in `lists.ts`).
 - **Header on phones.** Gorgoroth's name pushed both bars off a narrow screen; it takes two lines now.
 - 120 tests.
+
+## The trailer (2026-12-30)
+
+- **`pnpm cinematic-trailer`** plays 18 shots in the running game, picture by picture, five at a time, mixes the sound and writes `promotion/videos/ten-seconds-to-rule-cinematic-trailer.mp4` in about two and a half minutes. `--draft` is a small one in 45 seconds, `--mix-only` only does the sound and the final file.
+- **Shots:** `tools/preview-video/film/shots.js` (who stands where, which button when, where the camera is). `film/director.js` runs the game's own rules and stage step by step; nothing in `src/` knows about the film.
+- **Sound:** `film/mix.mjs` makes every effect the game asked for with the game's own recipes, and plays its themes at 120 beats a minute. The narrator's lines are kept in `voice/narrator/`, so no key is needed to render; `narrator.mjs` makes new ones.
+- **Look at a shot alone:** start the dev server on a port and run `node tools/preview-video/film/render.mjs out.png --sheet --shots ride --port 2610`.
+- **Traps:** a plain CDP screenshot ignores the pixel density (960 wide instead of 1920; the script checks now). Two jousts in a row keep the first rider unless the hall comes back in between, which it always does in the game.

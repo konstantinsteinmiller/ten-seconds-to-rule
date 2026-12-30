@@ -51,6 +51,9 @@ throughout.
 Store pictures: `node scripts/screenshots.mjs` (dev server running) and
 `python scripts/promo/covers.py` write into `promotion/`.
 
+Trailer: `pnpm cinematic-trailer` plays the shots in the running game and writes
+`promotion/videos/ten-seconds-to-rule-cinematic-trailer.mp4`; `--draft` makes a small one.
+
 After a change to the hall or a figure, pack the models again:
 
 ```bash
