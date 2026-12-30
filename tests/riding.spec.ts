@@ -80,6 +80,16 @@ describe('on horseback', () => {
       expect(most, 'slip a picture').toBeLessThan(0.012 * scale); expect(low, 'under the ground').toBeGreaterThan(-0.03); expect(short, 'a leg too short').toBeLessThan(0.05)
     }
   })
+  it('off the horse nobody holds the reins any more: the arms are those of somebody who never rode', () => {
+    for (const at of [1, 2, 3] as const) {
+      const s = stage(at); const d = dice(at); const memo = new Map<number, boolean>(); for (let i = 0; i < 60 * 45 && !(s.reign.phase === 'P2_CLASH' && s.reign.joust && s.reign.joust.into > 0.5); i++) s.step(0.5, d, memo)
+      const names = s.sides(); expect(names.every(([, q]) => q.actor.body.mount)).toBe(true); s.lists.open(false, at)
+      for (const [name, q] of names) for (const clip of ['spent', 'kneel', 'ready'] as const) {
+        const b = q.actor.body; const fresh = new Body(SIZE[name]!, name === 'ruler' || name === 'regent'); for (const o of [b, fresh]) { o.x = o.y = o.z = o.yaw = 0; o.play(clip, { again: true }); for (let i = 0; i < 90; i++) o.update(1 / 60) }
+        for (const bone of ['foreL', 'handL', 'handR']) { const k = court.rig.bones.indexOf(bone); expect(b.p[k]!.distanceTo(fresh.p[k]!), `${name} ${clip} ${bone}`).toBeLessThan(0.03) }
+      }
+    }
+  }, 60_000)
   it('no joint of horse or rider jumps, from the walk to the gallop', () => {
     const s = stage(1); const d = dice(3); const memo = new Map<number, boolean>(); let before: Float32Array[] = []; let pass = -1; let worst = { v: 0, what: '' }
     for (let i = 0; i < 60 * 45 && s.reign.phase !== 'P3_VERDICT'; i++) {

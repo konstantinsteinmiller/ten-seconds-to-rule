@@ -79,8 +79,13 @@ export const LISTS = {
   /** Saddle to saddle when the points arrive. */
   reach: 3.6, lane: 0.88,
   steer: 1.15, field: [0.72, 0.8], spots: [[-0.02, 0.6], [0.26, 0.12], [-0.28, 0.16], [0.03, -0.24]],
-  good: 0.25, perfect: 0.11, power: { perfect: 48, good: 32, glance: 10 }, spurs: 3, spurred: 0.12,
-  warn: { 1: 1.15, 2: 1.05, 3: 0.92 }, feint: 1.35, damage: { 1: 24, 2: 26, 3: 23 },
+  /** Anywhere in the golden ring is a clean hit, `edge` over it and `late` seconds after it too: a finger is not a mouse. */
+  good: 0.325, perfect: 0.14, edge: 0.05, late: 0.15, power: { perfect: 56, good: 48, glance: 12 }, spurs: 3, spurred: 0.12,
+  /** What it takes to throw him: two clean hits, three (or two and the shield), three. */
+  guard: { 1: 92, 2: 112, 3: 138 },
+  /** Near the ring the point is drawn to it, as long as somebody steers. */
+  pull: 1.6,
+  warn: { 1: 1.15, 2: 1.05, 3: 0.92 }, feint: 1.55, damage: { 1: 24, 2: 26, 3: 23 },
   parry: 0.28, parryPerfect: 0.12, lean: 0.5, cool: 0.9,
 } as const
 

@@ -222,7 +222,7 @@ The mark is the hit area: the same numbers draw it and test the hit (`tests/mark
 
 * Sword and lance take turns, court by court, and the next reign starts with the other weapon. A retry keeps its weapon.
 
-* Three charges in ten seconds, outside the walls. Drag or `WASD` moves the point of the lance onto the gold opening; the spurs add force up to three times.
+* Three charges in ten seconds, outside the walls. Drag or `WASD` moves the point of the lance onto the golden ring; anywhere in it is a clean hit. Two clean hits throw Vance, three Gorgoroth (or two and the shield) and the Regent. The spurs add force up to three times.
 
 * His lance is announced like every blow: orange guards mean the shield, red teeth mean lean away.
 

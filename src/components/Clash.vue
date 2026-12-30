@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Engine, Hud, Lesson } from '@/game/engine'
 import type { Verb } from '@/game/input'
 import type { ThrustGrade } from '@/game/sim/joust'
@@ -16,6 +16,10 @@ const verbs = computed((): Act[] => { const r = props.hud.lists; return [{ id: '
 const ring = ref<HTMLElement>(); const root = ref<HTMLElement>(); const base = ref({ x: 0, y: 0 }); const nub = ref<HTMLElement>(); const held = ref(false)
 /** How the last blow went, until the next charge. */
 const told = computed((): ThrustGrade | undefined => (props.hud.lists && props.hud.thrusts.length > props.hud.pass ? props.hud.thrusts.at(-1) : undefined))
+/** The blow that threw him, not one after it. */
+const off = computed((): boolean => !!told.value && props.hud.thrown && fell.value === props.hud.thrusts.length); const fell = ref(0); watch(() => props.hud.thrown, t => { fell.value = t ? props.hud.thrusts.length : 0 }, { flush: 'sync' })
+/** What the joust is about stays on the screen until a clean hit has worked a few times, or he is thrown. */
+const coached = computed((): boolean => props.hud.pass >= 0 && !props.hud.thrown && (!props.engine.known('aim') || (!!props.hud.spear && !props.engine.known(props.hud.spear))))
 let finger = -1; let was = { x: 0, y: 0 }; let cLast = -1
 const draw = (e: Engine): void => {
   const c = e.reign.duel; if (!c || !root.value) return
@@ -45,9 +49,15 @@ const drop = (e: PointerEvent): void => { if (e.pointerId !== finger) return; fi
       circle.fill(cx="50" cy="50" r="36" pathLength="100")
       path.cuts(d="M50 6V22M81.100 18.900L69.800 30.200M94 50H78M81.100 81.100L69.800 69.800M50 94V78M18.900 81.100L30.200 69.800M6 50H22M18.900 18.900L30.200 30.200")
       path.tips(d="M50 12L42 0H58ZM88 50L100 42V58ZM50 88L58 100H42ZM12 50L0 58V42Z")
-  p.aim.low(v-if="hud.lists && !engine.known('aim') && !hud.thrusts.length") {{ T.aimLance }}
+  p.aim.low(v-if="hud.lists && coached && !told" :class="[hud.spear && !engine.known(hud.spear) ? hud.spear : 'goal']" :key="`${hud.pass}${hud.spear && !engine.known(hud.spear) ? hud.spear : ''}`")
+    template(v-if="hud.spear && !engine.known(hud.spear)") {{ hud.spear === 'shield' ? T.shieldNow : T.leanNow }}
+    template(v-else)
+      b {{ T.knock }}
+      span {{ T.aimLance }}
   Transition(name="told")
-    p.told(v-if="told" :key="hud.thrusts.length" :class="told") {{ T.thrust[told] }}
+    p.told(v-if="told" :key="hud.thrusts.length" :class="told")
+      b {{ off ? T.thrown : T.thrust[told] }}
+      span(v-if="off || !hud.thrown") {{ off ? T.thrownLine : T.rest(hud.rest, 3 - hud.thrusts.length) }}
   .passes(v-if="hud.lists")
     i(v-for="n in 3" :key="n" :class="[hud.thrusts[n - 1] ?? '', { on: hud.pass === n - 1 && !hud.thrusts[n - 1] }]")
       Pic(name="icon-lance")
@@ -132,6 +142,23 @@ const drop = (e: PointerEvent): void => { if (e.pointerId !== finger) return; fi
   white-space: normal
   text-align: center
   border-image-source: var(--plate-cobalt)
+  animation-duration: 12s
+  b, span
+    display: block
+  b
+    font: 750 1.55em / 1.05 var(--display)
+    color: #ffe08a
+  span
+    margin-top: 0.15em
+  &.shield, &.lean
+    font: 750 calc(var(--u) * 5) / 1 var(--display)
+    animation: warn 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both
+  &.lean
+    border-image-source: var(--plate-crimson)
+@keyframes warn
+  0%
+    transform: scale(1.7)
+    opacity: 0
 .told
   position: absolute
   left: 50%
@@ -144,6 +171,15 @@ const drop = (e: PointerEvent): void => { if (e.pointerId !== finger) return; fi
   color: #ffe08a
   font: 750 calc(var(--u) * 5) / 1 var(--display)
   white-space: nowrap
+  text-align: center
+  b, span
+    display: block
+  b
+    font-weight: 750
+  span
+    margin-top: 0.3em
+    color: #fff6e0
+    font: 800 max(13px, calc(var(--u) * 2.5)) / 1.1 var(--text)
   &.glance, &.miss
     border-image-source: var(--plate-iron)
     color: #ffb3a0

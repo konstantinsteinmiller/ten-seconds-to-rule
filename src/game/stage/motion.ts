@@ -97,7 +97,7 @@ export class Body {
   /** Seated: where the hips are and where the ankles stand (hall). The legs bend to fit. */
   chair: { hips: Vector3; ankles: readonly [Vector3, Vector3] } | null = null
   /** Riding: the recording gives way to the horse. */
-  mount: Mount | null = null
+  mount: Mount | null = null; private rode = false
   /** Where the wrists rest when somebody sits (hall), and how much each arm does so. */
   readonly rest = [new Vector3(), new Vector3()] as const; readonly rests: [number, number] = [0, 0]; private readonly resting: [number, number] = [0, 0]
   private readonly cape = new Float32Array(12); private readonly was = new Vector3(); private wind = Math.random() * 9
@@ -120,6 +120,8 @@ export class Body {
   }
 
   update(dt: number): void {
+    // Out of the saddle the hand lets go of the reins.
+    if (this.rode && !this.mount) { this.rode = false; this.resting[0] = 0 }
     const c = CLIPS[this.clip]; this.time += dt * this.speed; const n = this.now; sample(this.clip, this.time, n)
     const s = this.stride; const goal = s ? s.k : 0; this.legK += (goal - this.legK) * (this.fresh ? 1 : 1 - Math.exp(-dt * 14))
     if (s && this.legK > 0.01) { sample(s.clip, s.time, legPose); const k = this.legK; for (const l of LEGS) { const o = l * 4; slerpInto(n.q, o, n.q[o]!, n.q[o + 1]!, n.q[o + 2]!, n.q[o + 3]!, legPose.q[o]!, legPose.q[o + 1]!, legPose.q[o + 2]!, legPose.q[o + 3]!, k) } this.rehip(n, legPose, k); for (let a = 0; a < 3; a++) n.h[a] = n.h[a]! * (1 - k) + legPose.h[a]! * k }
@@ -189,7 +191,7 @@ export class Body {
       g[leg.foot]!.copy(m.horse).multiply(qa.setFromAxisAngle(Y, h ? -0.24 : 0.24)).multiply(qb.setFromAxisAngle(va.set(1, 0, 0), -0.12)); g[leg.toe]!.copy(g[leg.foot]!)
       for (const i of [leg.shin, leg.foot, leg.toe]) { const w = PARENT[i]!; p[i]!.copy(OFFSET3[i]!).multiplyScalar(S).applyQuaternion(g[w]!).add(p[w]!) }
     }
-    this.rest[0].copy(m.rein); this.rests[0] = 1; this.resting[0] = 1; this.fist[0] = this.fist[1] = 1
+    this.rest[0].copy(m.rein); this.rode = true; this.resting[0] = 1; this.fist[0] = this.fist[1] = 1
     gone.set(-0.85, -0.2, -0.45).applyQuaternion(m.breast); this.take(at.copy(m.wrist), vb.copy(m.way).normalize().clone(), gone, 1)
   }
   /** The right arm with something in its fist: the wrist this far from the shoulder, the thing pointing this way, the elbow towards the pole. */

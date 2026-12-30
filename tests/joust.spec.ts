@@ -33,6 +33,17 @@ describe('the lists', () => {
       expect(j.hp === hp, `${press} pass ${seedPass}`).toBe(ok)
     }
   })
+  it('anywhere in the golden ring is a clean hit, and clean hits alone throw every one of them', () => {
+    expect(LISTS.good).toBeCloseTo(0.25 * 1.3, 3)
+    for (const court of [1, 2, 3] as const) for (let a = 0; a < 6.28; a += 0.52) {
+      const { bus, j } = bare(court); const grades: string[] = []; bus.on('thrust', e => grades.push(e.grade)); const r = LISTS.good * 0.97
+      for (let i = 0; i < 600; i++) { const o = j.opening; j.step({ x: 0, z: 0, aim: { x: o.x + Math.cos(a) * r - j.aim.x, y: o.y + Math.sin(a) * r - j.aim.y } }) }
+      expect(grades.every(g => g === 'good' || g === 'perfect'), `court ${court}: ${grades}`).toBe(true); expect(j.champion.breaks, `court ${court}`).toBeGreaterThan(0)
+    }
+  })
+  it('nobody is thrown by a lance that is not steered', () => {
+    for (const court of [1, 2, 3] as const) for (let s = 1; s <= 30; s++) { const j = new Joust(new Bus(), court, { tyranny: 0 }, [], 100, 100, dice(s)); for (let i = 0; i < 600; i++) j.step({ x: 0, z: 0 }); expect(j.champion.breaks).toBe(0) }
+  })
   it('swords and lances take turns over a whole reign and into the next', () => {
     for (const reigns of [0, 1]) { const r = new Reign(new Bus(), { ...FRESH }, 4, { lances: (reigns + 1) % 2 }); const seen: boolean[] = []; const d = dice(9); const memo = new Map<number, boolean>(); r.bus.on('phase', e => { if (e.phase === 'P2_CLASH') { seen.push(!!r.joust); expect(!!r.joust).toBe(!r.clash) } }); r.open(); for (let i = 0; i < 600 * 24 && r.waiting !== 'end'; i++) { playStep(r, { skill: 1, decree: 0, mercy: false }, d, memo); if (r.waiting === 'retry') r.retry() } expect([...new Set(seen.map((v, i) => v === (i % 2 === (reigns ? 0 : 1))))]).toEqual([true]) }
   })

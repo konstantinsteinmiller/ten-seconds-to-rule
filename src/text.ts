@@ -28,8 +28,10 @@ export const T = {
     levy: 'Your lance hits 35% harder', sanctuary: 'A parried lance cracks his guard', ember: 'You can lean 45% sooner, his lance comes 20% sooner. Score +30%', ash: 'Your lance +70%, wounds +50%', stone: 'Your lance no longer sways',
     seal: 'Longer shield, −15 max health', spurs: 'Every charge starts with one spur', horn: 'Once: he opens his guard', whetstone: 'Your lance hits 30% harder', phial: 'Once: his horse shies',
   } as Partial<Record<DecreeId | RelicId, string>>,
-  lists: 'Joust', spur: 'Spur', shield: 'Shield', lean: 'Lean', steer: 'Steer', aimLance: 'Steer your lance onto the golden mark',
-  thrust: { perfect: 'Full on the mark!', good: 'A clean hit', glance: 'Glanced off', miss: 'Past him' },
+  lists: 'Joust', spur: 'Spur', shield: 'Shield', lean: 'Lean', steer: 'Steer', knock: 'Knock him off his horse!', aimLance: 'Hold your lance on the golden mark', shieldNow: 'Raise your shield!', leanNow: 'Lean away!',
+  thrust: { perfect: 'Full on the mark!', good: 'A clean hit', glance: 'Glanced off', miss: 'Past him' }, thrown: 'Off his horse!', thrownLine: 'The joust is yours',
+  /** After a charge that did not throw him: what is still to do. */
+  rest: (hits: number, charges: number): string => charges < 1 ? 'He stayed in the saddle' : hits > charges ? 'His guard is still strong: hit the golden mark' : `${hits === 1 ? 'One more clean hit' : `${hits} more clean hits`} and he falls`,
   greet: 'Greet whoever cheers', fend: 'Fend off the fruit', vow: 'Swear it', left: 'Left', right: 'Right',
   challenge: 'By the Law of Ten: win in ten seconds, keep the crown', aim: 'Break the guard before the dial runs out',
   trial: {

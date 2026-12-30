@@ -172,3 +172,12 @@ fallback (`ten-seconds-to-rule-1.0.0.zip`, source in `round1-source.zip`).
 - **Rings.** Oath and coronation have a closing ring to meet (`acclaim.ts`, `Rings.vue`).
 - **Heavy blow and sword dance** (`clash.ts`, numbers in `MOVES` in `data.ts`). After-images are one extra draw (`Shades` in `cast.ts`).
 - **Tests.** `joust`, `riding`, `moves` and more cases in `budget` and `blade`.
+
+
+## Round 5: the joust can be won, hands let go of the reins (2026-12-30, version 1.3.1)
+
+- **The misplaced hand.** After a joust the left hand kept holding reins that were gone, in every scene until the next court. `motion.ts` lets go once the rider is off; `tests/riding.spec.ts` compares everybody with a body that never rode.
+- **Struck in the sentence.** Whoever had not been broken fell to the floor and popped up again within a third of a second. It is a stagger now.
+- **The joust.** Numbers in `LISTS` in `data.ts` (`good`, `edge`, `late`, `guard`, `pull`). A simulated thumb that lands 0.45 m beside the middle of the ring threw the three of them in 13, 1 and 0 of 100 jousts before, in 100, 96 and 100 now. The lance follows a finger as it moves on the screen (`grip` in `lists.ts`).
+- **Header on phones.** Gorgoroth's name pushed both bars off a narrow screen; it takes two lines now.
+- 120 tests.

@@ -35,3 +35,5 @@ pasted image.)
 
 - 00:21 give the player a charged heavy attack from holding the attack button for up to 2 seconds for a devastating blow that can make the enemy tumble for 0.5 seconds. give the player also a special sword dance attack that gets charged after 5 hits without getting hit and that executes a devastating sword combo hitting and slashing quickly from different sides like a true assassin/shadow-blade. show a yellow glowing dot for every chained attack that did not follow by the player getting hit, getting hit resets the golden glows below the special attack button. This is all for the normal fight.
 - 00:36 /btw whats the estimated time left?
+- 02:19 do #X1 from the roadmap.md when done with the #mini-game-1 task
+- 02:24 why is the minotaurs hand so missplaced during the blade mini-game?[Image #9]. Its not really clear how to win the lancing mini-game, how do I win?

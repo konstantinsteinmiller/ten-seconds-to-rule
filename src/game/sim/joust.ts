@@ -1,7 +1,7 @@
 import type { Bus } from './bus'
 import type { ClashInput } from './clash'
 import { STEP } from './clock'
-import { LISTS, POSTURE, type Court, type Edict, type Outcome, type RelicId } from './data'
+import { LISTS, type Court, type Edict, type Outcome, type RelicId } from './data'
 
 /** What the reign, the HUD and the players made of rules need of a duel, with the sword or with the lance. */
 export interface Duel {
@@ -41,10 +41,10 @@ export class Joust implements Duel {
   /** The lances have met in this pass. */
   met = false; grade: ThrustGrade | null = null
   hp: number; readonly max: number; used: boolean[]; falls = 0; hurtTotal = 0; parries = 0
-  private spot = 0; private next = 0; private told = false; private turnedAt = 9; private readonly from = { x: 0, y: 0 }; private readonly ph: number[]; private shy = false; private readonly buffer = { parry: 0, dash: 0 }
+  private spot = 0; private next = 0; private told = false; private turnedAt = 9; private readonly from = { x: 0, y: 0 }; private touched = 9; private off = 9; private readonly ph: number[]; private shy = false; private readonly buffer = { parry: 0, dash: 0 }
 
   constructor(private readonly bus: Bus, readonly court: Court, private readonly edict: Edict, readonly relics: readonly RelicId[], hp: number, readonly maxHp: number, private readonly rnd: () => number) {
-    this.hp = hp; this.max = POSTURE[court]; this.used = relics.map(() => false); this.ph = [0, 1, 2, 3].map(() => rnd() * 6.28); this.start(0, true)
+    this.hp = hp; this.max = LISTS.guard[court]; this.used = relics.map(() => false); this.ph = [0, 1, 2, 3].map(() => rnd() * 6.28); this.start(0, true)
   }
 
   has(id: RelicId): boolean { return this.relics.includes(id) }
@@ -68,11 +68,11 @@ export class Joust implements Duel {
   private start(pass: number, quiet = false): void {
     const r = this.ruler; const c = this.champion; this.pass = pass; this.met = false; this.told = false; this.tell = null; this.grade = null; this.shy = false; this.turnedAt = 9
     if (r.state === 'down') { this.hp = Math.round(this.maxHp * 0.3); this.bus.emit('up', {}) }
-    r.state = 'free'; r.t = 9; r.cool = 0; r.spurs = this.has('spurs') ? 1 : 0
+    r.state = 'free'; r.t = 9; r.cool = 0; this.touched = this.off = 9; r.spurs = this.has('spurs') ? 1 : 0
     if (c.state === 'broken') { c.state = 'dazed'; c.posture = this.max * 0.45 } else if (c.state !== 'dazed' || pass === 0) c.state = 'ride'
     c.t = 0
     const own = way(pass, this.into, LISTS.hit[pass]! - LISTS.from[pass]!); r.z = own + LISTS.reach / 2; c.z = -own - LISTS.reach / 2; r.v = c.v = pace(pass, 0)
-    this.hand.x = (this.rnd() < 0.5 ? -1 : 1) * 0.3; this.hand.y = -0.25; this.spot = Math.floor(this.rnd() * LISTS.spots.length); this.next = (this.spot + 1 + Math.floor(this.rnd() * (LISTS.spots.length - 1))) % LISTS.spots.length
+    this.hand.x = (this.rnd() < 0.5 ? -1 : 1) * 0.5; this.hand.y = -0.36; this.spot = Math.floor(this.rnd() * LISTS.spots.length); this.next = (this.spot + 1 + Math.floor(this.rnd() * (LISTS.spots.length - 1))) % LISTS.spots.length
     this.look(); if (!quiet) this.bus.emit('charge', { pass })
   }
 
@@ -82,20 +82,23 @@ export class Joust implements Duel {
     o.r = LISTS.good * (this.shy || this.champion.state === 'dazed' ? 1.45 : 1)
     if (this.met) return
     if (this.court === 3 && this.turnedAt > 8 && this.until < LISTS.feint && this.champion.state !== 'dazed') { this.turnedAt = t; this.from.x = o.x; this.from.y = o.y; this.spot = this.next }
-    const swing = this.shy || this.champion.state === 'dazed' ? 0.4 : [0, 0.05, 0.17, 0.06][this.court]!; const to = LISTS.spots[this.spot]!; const w = [0, 1.5, 2.6, 1.8][this.court]!
+    const swing = this.shy || this.champion.state === 'dazed' ? 0.4 : [0, 0.04, 0.11, 0.05][this.court]!; const to = LISTS.spots[this.spot]!; const w = [0, 1.5, 2.6, 1.8][this.court]!
     const k = this.turnedAt > 8 ? 1 : soft((t - this.turnedAt) / 0.3); const [bx, by] = this.turnedAt > 8 ? [x, y] : [mix(this.from.x, to[0], k), mix(this.from.y, to[1], k)]
     const s = this.shy || this.champion.state === 'dazed' ? 0.03 : swing; o.x = bx + Math.sin(t * w + this.ph[2]!) * s; o.y = by + Math.sin(t * w * 1.31 + this.ph[3]!) * s * 0.7
   }
 
   /** How far the horse throws the point about: more the faster it goes and the harder it is driven. */
-  get sway(): number { return (0.022 + 0.0065 * this.ruler.v + 0.014 * this.ruler.spurs) * (this.edict.steady ? 0.45 : 1) }
+  get sway(): number { return (0.014 + 0.0038 * this.ruler.v + 0.008 * this.ruler.spurs) * (this.edict.steady ? 0.45 : 1) }
+
+  /** The point is in the ring. */
+  get inside(): boolean { return Math.hypot(this.aim.x - this.opening.x, this.aim.y - this.opening.y) <= this.opening.r + LISTS.edge }
 
   private steer(i: ClashInput): void {
     const h = this.hand; const [X, Y] = LISTS.field; const free = this.ruler.state !== 'down' && !this.met
-    if (free) { h.x += i.x * LISTS.steer * STEP + (i.aim?.x ?? 0); h.y += -i.z * LISTS.steer * STEP + (i.aim?.y ?? 0) }
+    if (free) { h.x += i.x * LISTS.steer * STEP + (i.aim?.x ?? 0); h.y += -i.z * LISTS.steer * STEP + (i.aim?.y ?? 0); this.touched = i.x || i.z || i.aim ? 0 : this.touched + STEP; const o = this.opening; if (this.touched < 0.5 && Math.hypot(h.x - o.x, h.y - o.y) < o.r * 1.8) { const k = 1 - Math.exp(-LISTS.pull * STEP); h.x += (o.x - h.x) * k; h.y += (o.y - h.y) * k } }
     h.x = Math.max(-X, Math.min(X, h.x)); h.y = Math.max(-Y, Math.min(Y, h.y)); this.look(); if (this.met) return
     const t = this.time; const s = this.sway; const [a, b] = this.ph as [number, number]
-    this.aim.x = h.x + s * (Math.sin(t * 5.3 + a) * 0.65 + Math.sin(t * 9.1 + b) * 0.35); this.aim.y = h.y + s * (Math.sin(t * 7.7 + b) * 0.65 + Math.sin(t * 12.7 + a) * 0.35)
+    this.aim.x = h.x + s * (Math.sin(t * 5.3 + a) * 0.65 + Math.sin(t * 9.1 + b) * 0.35); this.aim.y = h.y + s * (Math.sin(t * 7.7 + b) * 0.65 + Math.sin(t * 12.7 + a) * 0.35); this.off = this.inside ? 0 : this.off + STEP
   }
 
   private act(i: ClashInput): void {
@@ -137,7 +140,7 @@ export class Joust implements Duel {
     this.met = true; const r = this.ruler; const c = this.champion; const tell = this.tell; this.tell = null; this.hitstop = 0.16
     if (r.state === 'down') return
     const d = Math.hypot(this.aim.x - this.opening.x, this.aim.y - this.opening.y); const wide = this.opening.r / LISTS.good
-    this.grade = d <= LISTS.perfect * wide ? 'perfect' : d <= this.opening.r ? 'good' : Math.abs(this.aim.x) < 0.42 && this.aim.y > -0.5 && this.aim.y < 0.72 ? 'glance' : 'miss'
+    this.grade = d <= LISTS.perfect * wide ? 'perfect' : this.inside || this.off <= LISTS.late ? 'good' : Math.abs(this.aim.x) < 0.42 && this.aim.y > -0.5 && this.aim.y < 0.72 ? 'glance' : 'miss'
     this.bus.emit('thrust', { grade: this.grade, z: c.z })
     if (this.grade !== 'miss') {
       const bonus = c.state === 'dazed'; const p = LISTS.power[this.grade] * (1 + LISTS.spurred * r.spurs) * (this.edict.cleave ?? 1) * (this.has('whetstone') ? 1.3 : 1) * (bonus ? 1.5 : 1)

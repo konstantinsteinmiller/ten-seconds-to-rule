@@ -140,6 +140,8 @@ export class Lists {
     for (const q of [this.ruler, this.foe]) { q.rider.couch = 0; q.rider.shield = q.rider.lean = q.rider.brace = 0 }
   }
 
+  /** Metres on the opponent for one CSS pixel of a finger: as the point moves on the screen now, not slower than when the lances meet, nor wild while he is far. */
+  get grip(): number { const p = 2 / this.view.height; const now = Math.abs(this.under(0, p).y - this.under(0, 0).y); return Math.min(this.pixel * 2.4, Math.max(this.pixel * 1.3, now)) }
   /** Metres on the opponent that one CSS pixel means when the lances meet. */
   get pixel(): number { return (2 * Math.tan((this.cam.fov * Math.PI) / 360) * (LISTS.reach + this.back)) / this.view.height }
   /** What a place of the screen (−1..1) means on the opponent. */
@@ -169,8 +171,8 @@ export class Lists {
     for (const q of [R, F]) { const was = q.fall?.hit; q.update(live); if (q.fall && !was && q.fall.t > q.fall.long) { q.fall.hit = true; const o = q.actor.body; this.fx().bits.burst(40, o.x, 0.15, o.z, DUST, 0.9, { speed: 5, up: 3, size: 0.12, long: 0.8 }); this.fx().ring(o.x, 0.01, o.z, 2.4, 0.5, '#e8d3ac'); this.rig.jolt(0.3, 0.3) } q.write(this.cast) }
     this.scrap(live)
     // ── the marks: the opening, the point of the lance, his lance's tell over his head ──
-    const inside = Math.hypot(j.aim.x - j.opening.x, j.aim.y - j.opening.y) <= j.opening.r; const o = this.point(j.opening).clone(); const f = this.zoom(this.chest()); const pt = this.point(j.aim).clone(); const shown = !this.met && r.state !== 'down' && j.into > 0.12
-    this.marks.set(dt, o, j.opening.r * f, LISTS.perfect / LISTS.good, pt, 0.085 * f, inside, Math.max(0, 1 - j.until / 1.1), shown)
+    const inside = j.inside; const o = this.point(j.opening).clone(); const f = this.zoom(this.chest()); const pt = this.point(j.aim).clone(); const shown = !this.met && r.state !== 'down' && j.into > 0.12
+    this.marks.set(dt, o, j.opening.r * f, LISTS.perfect / LISTS.good, pt, 0.1 * f, inside, Math.max(0, 1 - j.until / 1.1), shown)
     if (spear && !this.met) { const top = this.point({ x: 0.1, y: 1.12 }); this.fx().over(top.x, top.y, top.z, spear.t / spear.long, !spear.block, Math.min(0.5, (j.parryWindow * 0.75) / spear.long), 0.86 * f) } else this.fx().tell.visible = false
     // ── the crowd and the light of a late afternoon ──
     const calm = 0.22 + 0.3 * soft(1 - Math.abs(j.until) / 1.2); this.cheer += (calm - this.cheer) * (1 - Math.exp(-dt * (this.cheer > calm ? 0.9 : 3))); mood.uCheer!.value = this.cheer

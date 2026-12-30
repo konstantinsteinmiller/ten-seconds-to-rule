@@ -6,7 +6,7 @@ import { Input, type Verb } from './input'
 import { playStep, type Taste } from './sim/bot'
 import { Bus, dice, type Phase, type ScoreWhy } from './sim/bus'
 import { STEP } from './sim/clock'
-import { MOVES, VOWS, VOW_GOOD, type Court, type DecreeId, type Outcome, type RelicId } from './sim/data'
+import { LISTS, MOVES, VOWS, VOW_GOOD, type Court, type DecreeId, type Outcome, type RelicId } from './sim/data'
 import type { Letter, TrialId } from './sim/trial'
 import type { ThrustGrade } from './sim/joust'
 import { CALLS, type Call } from './sim/acclaim'
@@ -32,7 +32,7 @@ export const createHud = () => shallowReactive({
   line: null as LineKey | null, touch: matchMedia('(pointer: coarse)').matches, paused: false, hint: null as Lesson | null, flash: {} as Partial<Record<Lesson, number>>, refused: { relic: 0, dash: 0, cleave: 0, parry: 0, active: 0, strike: 0, accuse: 0, dance: 0 },
   trial: null as TrialId | null, goal: 0, done: 0, wrong: 0, round: -1, letter: 0, letters: [] as readonly Letter[], locked: false, caught: null as { id: number; x: number; y: number } | null, splats: [] as { id: number; x: number; y: number; turn: number }[], found: 0, answered: null as { id: number; stamp: boolean; right: boolean; was: Letter } | null, told: false,
   /** Hits in a row without being hit. */ glow: 0, dancing: false,
-  /** This court's duel is ridden; it is on now. */ ridden: false, lists: false, pass: 0, spurs: 0, thrusts: [] as ThrustGrade[], calls: [] as (Call['grade'])[], vows: [] as (boolean | null)[],
+  /** This court's duel is ridden; it is on now. */ ridden: false, lists: false, pass: 0, spurs: 0, /** his lance is coming: what helps */ spear: null as null | 'shield' | 'lean', /** clean hits until he falls, and whether he has */ rest: 0, thrown: false, thrusts: [] as ThrustGrade[], calls: [] as (Call['grade'])[], vows: [] as (boolean | null)[],
   pop: null as { id: number; why: ScoreWhy; amount: number } | null, best: 0, record: false, endings: [] as string[], caps: 0,
 })
 export type Hud = ReturnType<typeof createHud>
@@ -123,7 +123,7 @@ export class Engine {
   answer(stamp: boolean): void { if (this.live && this.reign.trial?.id === 'petitions') this.ask = { answer: stamp } }
   private ask: { answer?: boolean; accuse?: number; call?: -1 | 1; aim?: { x: number; y: number } } = {}
   /** The lance follows the finger, as far as the finger goes. */
-  drag(dx: number, dy: number): void { if (!this.live || !this.riding) return; const k = this.stage.lists.pixel * 1.15; const a = this.ask.aim ?? { x: 0, y: 0 }; this.ask.aim = { x: a.x + dx * k, y: a.y - dy * k } }
+  drag(dx: number, dy: number): void { if (!this.live || !this.riding) return; const k = this.stage.lists.grip; const a = this.ask.aim ?? { x: 0, y: 0 }; this.ask.aim = { x: a.x + dx * k, y: a.y - dy * k } }
   private get riding(): boolean { return this.reign.phase === 'P2_CLASH' && !!this.reign.joust }
   /** In front of the court: a hand to this side. In the tale: the oath. */
   call(side: -1 | 1): void { if (this.live && this.reign.phase === 'P5_CORONATION' && !this.reign.waiting) this.ask.call = side }
@@ -204,7 +204,7 @@ export class Engine {
     const same = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((v, i) => v === b[i])
     if (!same(h.slotted, r.slotted)) h.slotted = [...r.slotted]; if (!same(h.beats, r.beats)) h.beats = [...r.beats]; if (c && !same(h.used, c.used)) h.used = [...c.used]; if (!c && h.used.length) h.used = []
     h.glow = r.phase === 'P2_CLASH' ? r.clash?.ruler.glow ?? 0 : 0; h.dancing = r.clash?.ruler.state === 'dance'
-    h.ridden = r.lists; h.lists = !!j; if (j) { h.pass = j.pass; h.spurs = j.ruler.spurs } else if (h.thrusts.length && r.phase !== 'P2_CLASH') h.thrusts = []
+    h.ridden = r.lists; h.lists = !!j; if (j) { h.pass = j.pass; h.spurs = j.ruler.spurs; h.spear = j.tell && !j.met ? (j.tell.block ? 'shield' : 'lean') : null; h.rest = Math.ceil((j.max - j.champion.posture) / LISTS.power.good); h.thrown = j.champion.breaks > 0 } else if (h.thrusts.length && r.phase !== 'P2_CLASH') h.thrusts = []
     const said = r.acclaim?.calls ?? []; if (h.calls.length !== said.length || said.some((q, i) => q.grade !== h.calls[i])) h.calls = said.map(q => q.grade); if (!same(h.vows, r.vows)) h.vows = [...r.vows]
     const t = r.trial; h.trial = t?.id ?? null; if (t) { h.goal = t.goal; h.done = t.done; h.wrong = t.wrong; h.round = t.round; h.letter = t.letter; h.letters = t.letters; h.locked = t.lock > 0 } else if (h.answered) h.answered = null
     const v = r.vault; if (!same(h.vault.map(q => q.id + q.chained), v.map(q => q.id + q.chained))) h.vault = v

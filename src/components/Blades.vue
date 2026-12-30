@@ -69,13 +69,14 @@ const at = (i: number): Record<string, string> => { const a = (i / 10) * Math.PI
   --b: 47
   position: relative
   display: grid
-  grid-template-columns: 1fr auto 1fr
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr)
   justify-content: center
   align-items: start
   width: 100%
   color: #fff6e0
 .side
   display: grid
+  grid-template-columns: minmax(0, 1fr)
   justify-items: end
   margin: calc(var(--u) * 1) calc(var(--u) * -2.4) 0 0
   &.far
@@ -306,4 +307,11 @@ const at = (i: number): Record<string, string> => { const a = (i / 10) * Math.PI
     gap: calc(var(--u) * 0.3)
     .far &
       margin: calc(var(--u) * 0.4) 0 0 calc(var(--u) * 2)
+  // a long name takes a second line before it leaves the screen
+  .chip.who
+    white-space: normal
+    line-height: 1.05
+    text-wrap: balance
+    .i
+      flex: none
 </style>
