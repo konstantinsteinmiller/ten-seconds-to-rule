@@ -116,8 +116,10 @@ export type VoiceName = keyof typeof VOICES
 export const hallEcho = (): [Float32Array, Float32Array] => [0, 1].map(() => { const x = filter(noise(2.1, t => Math.exp(-t / 0.42) * Math.min(1, t * 60)), 'low', t => 5200 * Math.exp(-t * 1.6) + 500); let e = 0; for (const v of x) e += v * v; const g = 1 / Math.sqrt(e); return x.map(v => v * g) }) as [Float32Array, Float32Array]
 
 /** Every sound by the name it is kept under, one at a time: the echo, the effects, the instruments. */
-export function * works(): Generator<[string, Float32Array<ArrayBuffer>]> {
-  const [l, r] = hallEcho() as Float32Array<ArrayBuffer>[]; yield ['@l', l!]; yield ['@r', r!]
-  for (const [k, f] of Object.entries(EFFECTS)) yield [k, f() as Float32Array<ArrayBuffer>]
-  for (const [k, f] of Object.entries(VOICES)) yield [`~${k}`, f() as Float32Array<ArrayBuffer>]
+/** Only the named ones (all when nothing is named): `@l`/`@r` the hall's echo, a plain name an effect, `~name` an instrument. */
+export function * works(names?: readonly string[]): Generator<[string, Float32Array<ArrayBuffer>]> {
+  const ask = (k: string): boolean => !names || names.includes(k)
+  if (ask('@l') || ask('@r')) { const [l, r] = hallEcho() as Float32Array<ArrayBuffer>[]; yield ['@l', l!]; yield ['@r', r!] }
+  for (const [k, f] of Object.entries(EFFECTS)) if (ask(k)) yield [k, f() as Float32Array<ArrayBuffer>]
+  for (const [k, f] of Object.entries(VOICES)) if (ask(`~${k}`)) yield [`~${k}`, f() as Float32Array<ArrayBuffer>]
 }

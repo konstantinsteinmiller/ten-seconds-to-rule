@@ -55,7 +55,9 @@ export class Engine {
       const bar = (from: number, to: number) => (k: number): void => { h.progress = Math.max(h.progress, from + (to - from) * k) }
       this.ways.crowd = tier === 'low' ? 10 : 14; this.view = new View(canvas, tier); this.resize()
       this.sound.fetchLines(k => k === `decree_${this.reign.court}` || (this.reign.phase === 'OATH' && k.startsWith('oath_')))
-      try { this.sound.build() } catch (e) { console.warn('sound:', e) } await Promise.all([loadModels(bar(0.05, 0.5)), loadMotion(), loadArt()]); performance.mark('hall:models')
+      await Promise.all([loadModels(bar(0.05, 0.5)), loadMotion(), loadArt()]); performance.mark('hall:models')
+      // Only now: beside the models the recordings made the start three seconds longer on a middling line.
+      try { this.sound.build() } catch (e) { console.warn('sound:', e) }
       this.stage = new Stage(this.view, () => this.reign); await this.slices(this.stage.build(), 26, bar(0.5, 0.7)); performance.mark('hall:built')
       this.stage.onStep = (who, speed) => this.sound.play(who === 'ruler' ? 'step' : 'stomp', { gain: Math.min(1.2, 0.4 + speed * 0.12), rate: 0.9 + Math.random() * 0.2 }); this.stage.onSplat = () => this.sound.play('splat'); this.stage.lists.onHoof = (who, v) => this.sound.hoof(who, v)
       this.stage.rig.calm = this.save.calm; this.sound.volumes(this.save.volumes)
@@ -63,7 +65,7 @@ export class Engine {
       await this.stage.warm(this.breathe, bar(0.7, 0.88)); performance.mark('hall:warm')
       this.input = new Input(canvas, { any: () => this.any(), press: v => this.verb(v), number: i => this.number(i), strike: (m, mouse) => this.strike(m, mouse), confirm: code => this.confirm(code), steer: (x, y) => this.steer(x, y), point: (x, y, press, mouse) => this.pointAt(x, y, press, mouse), pause: () => this.pause(!h.paused), touch: on => { h.touch = on } }, () => h.paused)
       addEventListener('resize', () => this.resize()); new ResizeObserver(() => this.resize()).observe(canvas)
-      document.addEventListener('visibilitychange', () => { if (document.hidden) { if (h.running && !h.waiting) this.pause(true); this.sound.hold(true) } else if (!h.paused) this.sound.hold(false) })
+      document.addEventListener('visibilitychange', () => { if (document.hidden) { if (h.running && !h.waiting) this.pause(true); this.sound.hold(true) } else this.sound.hold(false) })
       this.sync(); this.last = performance.now(); requestAnimationFrame(this.tick); await this.settle(); h.progress = 1; h.state = 'title'
     } catch (e) { h.state = 'failed'; h.reason = 'load'; console.error(e) }
   }
@@ -151,7 +153,7 @@ export class Engine {
   /** After the mockery or an ending. */
   go(): void { const r = this.reign; if (r.waiting === 'retry') r.retry(); else if (r.waiting === 'end') { this.newReign(FRESH); this.reign.begin() } }
   restart(): void { this.save.court = null; writeSave(this.save); this.newReign(FRESH); this.reign.begin(); this.pause(false) }
-  pause(on: boolean): void { const h = this.hud; if (h.state !== 'play' || h.paused === on) return; h.paused = on; this.input.clear(); this.pushed = 0; this.sound.hold(on); if (!on) { this.skip = performance.now() + 120; writeSave(this.save) } }
+  pause(on: boolean): void { const h = this.hud; if (h.state !== 'play' || h.paused === on) return; h.paused = on; this.input.clear(); this.pushed = 0; this.sound.pause(on); if (!on) { this.skip = performance.now() + 120; writeSave(this.save) } }
   settings(): void { this.sound.volumes(this.save.volumes); this.stage.rig.calm = this.save.calm; writeSave(this.save) }
 
   /** The heavy blow being gathered: how far, and where over the ruler's head on the screen. */

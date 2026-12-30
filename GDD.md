@@ -153,6 +153,8 @@ Every line is authored to land cleanly inside a `10.0s` window with a `1.5s` pre
 
 * **Ducking:** VO ducks hall music/ambience by `-9 dB`; combat impacts and `0.0s` buzzer remain un-ducked for clarity.
 
+* **Music:** Two endless 60 s tracks of six ten-second phrases, one phrase per phase: ruling, chest and coronation in the play track; fight, scales and finisher in the fight track. Closing pieces for won, lost and tyrant. Great blows push the music back for a moment; a pause dulls it.
+
 ## 7. Game Feel ("Juice") Specification
 
 | Mechanic | Hitstop | Camera Shake | VFX / Shader | Input Buffer |

@@ -12,3 +12,4 @@ vo-work
 .idea
 __pycache__
 /preview-videos/
+/tools/sound-lab/out/

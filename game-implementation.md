@@ -189,3 +189,13 @@ fallback (`ten-seconds-to-rule-1.0.0.zip`, source in `round1-source.zip`).
 - **Sound:** `film/mix.mjs` makes every effect the game asked for with the game's own recipes, and plays its themes at 120 beats a minute. The narrator's lines are kept in `voice/narrator/`, so no key is needed to render; `narrator.mjs` makes new ones.
 - **Look at a shot alone:** start the dev server on a port and run `node tools/preview-video/film/render.mjs out.png --sheet --shots ride --port 2610`.
 - **Traps:** a plain CDP screenshot ignores the pixel density (960 wide instead of 1920; the script checks now). Two jousts in a row keep the first rider unless the hall comes back in between, which it always does in the game.
+
+## Round 6: recorded music and effects (2026-12-30, version 1.4.0)
+
+- **Music.** Three versions each of the track for play and the track for the fight (60 s, endless), and three closing pieces (won, lost, tyrant). Written as code in `tools/music/songs`, played by sampled instruments, mixed and mastered by `tools/music/render.mjs`; `check.mjs` finds clashing and unplayable notes, `verify.mjs` checks the finished files (−16 LUFS, peaks, the turn of the loop).
+- **Effects.** Five designs for each of the 50 effects in `tools/sound-lab/designs.mjs`: recordings and sampled instruments in layers, no oscillators. `render.mjs` brings each to the loudness of the effect it replaces.
+- **Choosing.** `pnpm music:lab` or `pnpm sfx:lab` opens the page; choices are kept in `tools/sound-lab/picks.json`; "Use these in the game" or `pnpm sound:install` copies them to `public/audio`. What is not chosen comes from `advice.mjs`.
+- **In the game.** `src/game/audio/music.ts` knows which phrase belongs to which phase. Measured in the running game: within 20 ms of the clock. If a recording fails to load, the code-made sound plays instead (tested by blocking them).
+- **Start.** The recordings are fetched only after the models. Beside them they made the start about three seconds longer on a 20 Mbit line; now there is no difference.
+- **Listening to the game.** `scripts/listen.mjs` plays with the bot, records the finished sound and prints where the music is and how loud music, effects and voice are in every phase. `--code` blocks the recordings, `--lose` loses, `--engine firefox`.
+- **Trap.** The libraries and the raw recordings are outside the repository, in `~/.cache/ten-seconds-music` and `~/.cache/speed-miner-music`; without them nothing can be rendered again, but the game and its files are complete.

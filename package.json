@@ -1,6 +1,6 @@
 {
   "name": "ten-seconds-to-rule",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,7 +10,10 @@
     "preview": "vite preview --port 2611 --strictPort",
     "type-check": "vue-tsc --noEmit",
     "test": "vitest run",
-    "cinematic-trailer": "node tools/preview-video/cinematic-trailer.mjs"
+    "cinematic-trailer": "node tools/preview-video/cinematic-trailer.mjs",
+    "music:lab": "node --no-warnings tools/sound-lab/lab.mjs serve music",
+    "sfx:lab": "node --no-warnings tools/sound-lab/lab.mjs serve sfx",
+    "sound:install": "node --no-warnings tools/sound-lab/lab.mjs install"
   },
   "dependencies": {
     "@fontsource-variable/grenze-gotisch": "^5.2.5",

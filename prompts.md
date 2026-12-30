@@ -37,3 +37,5 @@ pasted image.)
 - 00:36 /btw whats the estimated time left?
 - 02:19 do #X1 from the roadmap.md when done with the #mini-game-1 task
 - 02:24 why is the minotaurs hand so missplaced during the blade mini-game?[Image #9]. Its not really clear how to win the lancing mini-game, how do I win?
+- 02:36 that dude is also moving weirdly during the blade mini-game[Image #10]. The lancing game is way too hard, especially on mobile, make the yellow circle bigger by 30% and allow inside the yellow circle hit anywhere for a clean hit, otherwise nobody will ever win this, I tried myself multiple times and the max I was able to achieve was 2 of 3 clean hits and really struggled to hit at all.
+- 15:39 do #music-1 and #sound-1
