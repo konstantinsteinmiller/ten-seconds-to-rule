@@ -13,6 +13,8 @@ it('the hall, a full court, the ruler and a challenger stay within 60,000 triang
   const effects = 850 * 2 + 400; const scales = tris('scale-stand') + tris('scale-beam') + 2 * tris('scale-pan') + 6 * Math.max(tris('weight-gold'), tris('weight-iron')); const coins = 34 * tris('coin') + 8 * tris('tomato')
   const all = tris('hall') + tris('ruler') + Math.max(...['vance', 'gorgoroth', 'regent'].map(tris)) + crowd + effects + Math.max(coins, scales)
   expect(all, `${all} triangles`).toBeLessThanOrEqual(60000)
+  // While the chest is seen up close there are neither coins nor scales in the hall.
+  const close = all - Math.max(coins, scales) + tris('chest') + tris('chest-lid'); expect(close, `${close} triangles with the chest up close`).toBeLessThanOrEqual(60000)
 })
 it('every figure keeps to its share', () => { for (const n of ['ruler', 'vance', 'gorgoroth', 'regent']) expect(tris(n), n).toBeLessThanOrEqual(8000); for (const n of ['knight', 'fiend']) expect(tris(n), n).toBeLessThanOrEqual(5000) })
 it('nobody stands in the fallen stones', () => { const at = Object.entries(court.hall.pivots as Record<string, { p: number[] }>).filter(([k]) => /^r\d$/.test(k)).map(([, v]) => v.p); for (const [x, z] of [...HOME, ...BESIDE]) for (const s of [-1, 1]) for (const p of at) expect(Math.hypot(p[0]! - x * s, p[2]! - z), `${x * s},${z}`).toBeGreaterThan(1.4) })

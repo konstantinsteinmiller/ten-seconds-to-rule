@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs'
  * no undersides, no backs; between them lies one dark joint surface a hand deeper, so no two faces ever share a plane.
  * What moves (lid, clock hand, orbit, rubble) hangs on a bone; what sways or glows says so with its bone's name.
  */
+import { body, HINGE, lid, plain, plainLid } from './chest.ts'
 import { at, block, outward, plate, tube, type Move, type Part, type V } from './kit.ts'
 
 const GOLD = '#e2a232'; const STONE = ['#7a7068', '#71675f', '#837970', '#6a6059', '#776a5e']; const WALL = ['#5d544e', '#554b46', '#655b54', '#4e4540']; const RED = '#a52a2b'; const WOOD = '#7a4627'; const IRON = '#4c505c'; const JOINT = '#2a221e'
@@ -171,27 +172,6 @@ const banner = (): Part[] => {
 }
 export const BANNERS: Move[] = [{ x: -4.6, y: 7.4, z: -10.45, s: 1.25 }, { x: 4.6, y: 7.4, z: -10.45, s: 1.25 }, ...[-1, 1].flatMap(q => [-7.4, -2.6, 2.2].map(z => ({ x: q * 6.62, y: 4.05, z, ry: -q * Math.PI / 2, s: 0.95 })))]
 
-const chest = (): Part[] => [
-  post(WOOD, [{ y: 0, w: 0.66, d: 0.42 }, { y: 0.47, w: 0.72, d: 0.47 }]),
-  ...[-0.5, 0.5].map(x => at(post(IRON, [{ y: 0, w: 0.075, d: 0.45 }, { y: 0.455, w: 0.075, d: 0.503 }]), { x })), { ...post(GOLD, [{ y: 0.44, w: 0.745, d: 0.525 }, { y: 0.515, w: 0.745, d: 0.525 }, { y: 0.52, w: 0.735, d: 0.515 }]) },
-  // the hoard: a dark hollow is not to be seen, the gold is heaped to the brim
-  at(slab('#c98a26', 0.6, 0.05, 0.37, 0.03, '', { glow: true, shade: 0.7 }), { y: 0.5 }), at(inlaid(GOLD, [[-0.12, 0.08], [-0.1, -0.12], [0.1, -0.12], [0.12, 0.08], [0, 0.14]], 0.05, 0.025), { y: 0.36, z: 0.5 }),
-  ...[0, 1, 2, 3, 4, 5, 6].map(i => at(post('#ffcf5a', [{ y: 0, w: 0.12, d: 0.08 }, { y: 0.1, w: 0.08, d: 0.05 }], { glow: true, shade: 0.8 + (i % 3) * 0.2 }), { x: -0.45 + i * 0.15, z: Math.sin(i * 2.1) * 0.19, y: 0.545, ry: i })),
-]
-/** Hinged at its back edge (its origin): a barrel of planks, hollow, with the hoops inside and out. */
-const lid = (): Part[] => {
-  const arc = (x0: number, x1: number, r: number, color: string, inside: boolean, shade = 1): Part => { const n = 5; const p: V[] = []; const f: number[][] = []; for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI; for (const x of [x0, x1]) p.push([x, 0.05 + Math.sin(a) * r * 0.62, 0.47 + Math.cos(a) * r]) } for (let i = 0; i < n; i++) f.push(inside ? [i * 2, i * 2 + 2, i * 2 + 3, i * 2 + 1] : [i * 2, i * 2 + 1, i * 2 + 3, i * 2 + 2]); return open(color, p, f, { shade, bone: 'lid' }) }
-  // the two ends, seen from outside and from within
-  const end = (x: number, r: number, color: string, facing: number, shade: number): Part => { const n = 5; const p: V[] = Array.from({ length: n + 1 }, (_, i): V => { const a = (i / n) * Math.PI; return [x, 0.05 + Math.sin(a) * r * 0.62, 0.47 + Math.cos(a) * r] }); const f = Array.from({ length: n + 1 }, (_, i) => i); return open(color, p, [facing > 0 ? f.reverse() : f], { bone: 'lid', shade }) }
-  // the gilded edge that meets the chest: a frame looking down
-  const [W, w, D, d] = [0.735, 0.655, 0.485, 0.405]; const y = 0.045; const frame = open(GOLD, [[-W, y, 0.47 - D], [W, y, 0.47 - D], [W, y, 0.47 + D], [-W, y, 0.47 + D], [-w, y, 0.47 - d], [w, y, 0.47 - d], [w, y, 0.47 + d], [-w, y, 0.47 + d]], [0, 1, 2, 3].map(i => [i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i]), { bone: 'lid', shade: 1.2 })
-  const band = open(GOLD, [0.045, 0.1].flatMap(h => [[-W, h, 0.47 + D], [W, h, 0.47 + D], [W, h, 0.47 - D], [-W, h, 0.47 - D]] as V[]), [0, 1, 2, 3].map(i => [i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i]), { bone: 'lid' })
-  return [
-    arc(-0.72, 0.72, 0.47, WOOD, false), arc(-0.66, 0.66, 0.41, '#a8683a', true, 1.5), end(0.72, 0.47, WOOD, 1, 0.92), end(-0.72, 0.47, WOOD, -1, 0.92), end(0.66, 0.41, '#a8683a', -1, 1.2), end(-0.66, 0.41, '#a8683a', 1, 1.2),
-    ...[-0.5, 0.5].flatMap(x => [arc(x - 0.075, x + 0.075, 0.5, IRON, false), arc(x - 0.06, x + 0.06, 0.38, '#7d8290', true, 1.3)]), frame, band,
-  ]
-}
-
 const ring = (color: string, r: number, a: number, b: number, n: number, bone: string): Part => {
   const p: V[] = []; const f: number[][] = []; for (let i = 0; i < n; i++) { const g = (i / n) * Math.PI * 2; for (const [u, v] of [[a, 0], [0, b], [-a, 0], [0, -b]] as const) p.push([Math.sin(g) * (r + u), Math.cos(g) * (r + u), v]) }
   for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { if (k > 1 && a > 0.06) continue; const [o, q] = [i * 4, ((i + 1) % n) * 4]; f.push([o + k, o + (k + 1) % 4, q + (k + 1) % 4, q + k]) }
@@ -243,22 +223,23 @@ const scaleWeight = (body: string, band: string): Part[] => [
 ]
 
 /** Bones of the hall. Their number tells the shader what to do: t* arena seconds, d* dial studs, sway: hangs. The rest really move. */
-export const HALL_BONES = ['root', ...Array.from({ length: 10 }, (_, i) => `t${i}`), ...Array.from({ length: 10 }, (_, i) => `d${i}`), 'sway', 'clock', 'hand', 'orbit', 'lid', ...RUBBLE.map((_, i) => `r${i}`)]
+export const HALL_BONES = ['root', ...Array.from({ length: 10 }, (_, i) => `t${i}`), ...Array.from({ length: 10 }, (_, i) => `d${i}`), 'sway', 'clock', 'hand', 'orbit', 'lid', ...RUBBLE.map((_, i) => `r${i}`), 'chest']
 export let hallCasts = 0
 const hall = (): Part[] => {
   seed = 5
   const put = (parts: Part[], m: Move): Part[] => parts.map(q => at(q, m)); const own = (parts: Part[]): Part[] => parts.map(q => (q.open ? q : { ...outward(q), open: true }))
   // First what throws a shadow, then the rest: the shadow pass draws only the beginning of the mesh.
-  const casts = [...stair(), ...throne(), ...BRAZIERS.flatMap(([x, z], i) => put(brazier(), { x, z, ry: i * 1.1 })), ...put(chest(), CHEST),
+  const casts = [...stair(), ...throne(), ...BRAZIERS.flatMap(([x, z], i) => put(brazier(), { x, z, ry: i * 1.1 })), ...put(plain('chest'), CHEST),
     // the moving ones are sculpted in place at rest; their bones stand at their hinges (see PIVOT)
-    ...put(lid(), { y: 0.515, z: -0.47 }).flatMap(q => put([q], CHEST)), ...RUBBLE.flatMap(([x, z], i) => put(rubble(`r${i}`), { x, z, ry: x * z, s: 1.25 }))]
+    ...put(plainLid('lid'), HINGE).flatMap(q => put([q], CHEST)), ...RUBBLE.flatMap(([x, z], i) => put(rubble(`r${i}`), { x, z, ry: x * z, s: 1.25 }))]
   hallCasts = casts.reduce((n, q) => n + q.f.reduce((m, f) => m + f.length - 2, 0), 0)
   return own([...casts, ...floor(), ...walls(), ...BANNERS.flatMap(m => put(banner(), m)), ...put(clock(), DIAL)])
 }
 /** Where the moving parts hang: hinge and turn of each bone at rest. */
-const hinge = at({ p: [[0, 0.515, -0.47]], f: [], color: '', shade: 1, bone: '' }, CHEST).p[0]!
-export const HALL_PIVOTS: Record<string, { p: V; ry?: number }> = { lid: { p: hinge, ry: CHEST.ry }, ...Object.fromEntries(['clock', 'hand', 'orbit', ...Array.from({ length: 10 }, (_, i) => `d${i}`)].map(b => [b, { p: [DIAL.x, DIAL.y, DIAL.z] as V }])), ...Object.fromEntries(RUBBLE.map(([x, z], i) => [`r${i}`, { p: [x, 0, z] as V }])) }
+const hinge = at({ p: [[0, HINGE.y, HINGE.z]], f: [], color: '', shade: 1, bone: '' }, CHEST).p[0]!
+export const HALL_PIVOTS: Record<string, { p: V; ry?: number }> = { lid: { p: hinge, ry: CHEST.ry }, chest: { p: [CHEST.x, CHEST.y, CHEST.z], ry: CHEST.ry }, ...Object.fromEntries(['clock', 'hand', 'orbit', ...Array.from({ length: 10 }, (_, i) => `d${i}`)].map(b => [b, { p: [DIAL.x, DIAL.y, DIAL.z] as V }])), ...Object.fromEntries(RUBBLE.map(([x, z], i) => [`r${i}`, { p: [x, 0, z] as V }])) }
 export const PROPS: Record<string, { parts: () => Part[]; bones?: string[]; reach?: number; grad?: [number, number]; sky?: number }> = {
   hall: { parts: hall, bones: HALL_BONES, reach: 0.6, grad: [0.78, 1.06], sky: 0.16 }, coin: { parts: coin }, tomato: { parts: tomato },
+  chest: { parts: body, reach: 0.16, grad: [0.82, 1.1] }, 'chest-lid': { parts: lid, reach: 0.16, grad: [0.86, 1.1] },
   'scale-stand': { parts: scaleStand }, 'scale-beam': { parts: scaleBeam }, 'scale-pan': { parts: scalePan }, 'weight-gold': { parts: () => scaleWeight('#f0b83e', '#a8692a') }, 'weight-iron': { parts: () => scaleWeight('#565b6b', '#a33a34') },
 }

@@ -186,7 +186,7 @@ fallback (`ten-seconds-to-rule-1.0.0.zip`, source in `round1-source.zip`).
 
 - **`pnpm cinematic-trailer`** plays 18 shots in the running game, picture by picture, five at a time, mixes the sound and writes `promotion/videos/ten-seconds-to-rule-cinematic-trailer.mp4` in about two and a half minutes. `--draft` is a small one in 45 seconds, `--mix-only` only does the sound and the final file.
 - **Shots:** `tools/preview-video/film/shots.js` (who stands where, which button when, where the camera is). `film/director.js` runs the game's own rules and stage step by step; nothing in `src/` knows about the film.
-- **Sound:** `film/mix.mjs` makes every effect the game asked for with the game's own recipes, and plays its themes at 120 beats a minute. The narrator's lines are kept in `voice/narrator/`, so no key is needed to render; `narrator.mjs` makes new ones.
+- **Sound:** `film/mix.mjs` lays every effect the game asked for, and the music, from the game's own recordings (see Round 7). The narrator's lines are kept in `voice/narrator/`, so no key is needed to render; `narrator.mjs` makes new ones.
 - **Look at a shot alone:** start the dev server on a port and run `node tools/preview-video/film/render.mjs out.png --sheet --shots ride --port 2610`.
 - **Traps:** a plain CDP screenshot ignores the pixel density (960 wide instead of 1920; the script checks now). Two jousts in a row keep the first rider unless the hall comes back in between, which it always does in the game.
 
@@ -199,3 +199,9 @@ fallback (`ten-seconds-to-rule-1.0.0.zip`, source in `round1-source.zip`).
 - **Start.** The recordings are fetched only after the models. Beside them they made the start about three seconds longer on a 20 Mbit line; now there is no difference.
 - **Listening to the game.** `scripts/listen.mjs` plays with the bot, records the finished sound and prints where the music is and how loud music, effects and voice are in every phase. `--code` blocks the recordings, `--lose` loses, `--engine firefox`.
 - **Trap.** The libraries and the raw recordings are outside the repository, in `~/.cache/ten-seconds-music` and `~/.cache/speed-miner-music`; without them nothing can be rendered again, but the game and its files are complete.
+
+## Round 7: the chosen sounds, the new chest, the trailer again (2026-12-30, version 1.4.1)
+
+- **Choices.** `tools/sound-lab/picks.json` holds them: track A for play, A for the fight, and a design for 49 effects; only `miss` was left open and keeps the suggestion.
+- **The chest.** `scripts/models/chest.ts`: `body` and `lid` are models of their own (`chest`, `chest-lid`), about 2,350 triangles together: boards with grooves, iron straps with rivets, gilded rims, a crowned lock, quilted velvet, a hoard of coins, gems, a goblet and a dagger's hilt. `plain` and `plainLid` are part of the hall. The stage shows the detailed ones during the oath, the decree and the satchel, until the lid has fallen shut. The left end, the back and the undersides are left out: no camera gets there.
+- **The trailer.** `film/mix.mjs` plays the files of `public/audio` now, with the loudness the game gives each effect. A beat is 25 pictures at 144 beats a minute, so shot lengths are `beats(n)` in `shots.js`; `SCORE` says which bars of the track lie where.

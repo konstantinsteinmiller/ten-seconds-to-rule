@@ -1,4 +1,4 @@
-import { Color, DirectionalLight, DynamicDrawUsage, Fog, HemisphereLight, InstancedMesh, Matrix4, Object3D, PCFShadowMap, PointLight, Quaternion, Scene, Vector3, Euler, BufferAttribute, type Bone, type BufferGeometry } from 'three'
+import { Color, DirectionalLight, DynamicDrawUsage, Fog, HemisphereLight, InstancedMesh, Matrix4, Mesh, Object3D, PCFShadowMap, PointLight, Quaternion, Scene, Vector3, Euler, BufferAttribute, type Bone, type BufferGeometry } from 'three'
 import { Effects } from '../fx/effects'
 import type { Bus, Phase } from '../sim/bus'
 import type { Clash } from '../sim/clash'
@@ -32,7 +32,7 @@ export class Stage {
   readonly scene = new Scene(); readonly rig = new Rig(); fx!: Effects
   /** Presses still held in the hand of the coach: which champion is on, who cheers. */
   private cast!: Cast; private ruler!: Actor; private act!: RulerAct; private readonly champs = new Map<number, Actor & { act: ChampionAct }>(); readonly court = new Court16(); private readonly room = new Room(); private lap!: BufferAttribute; private lapless!: BufferAttribute; private crowd: { near: ReturnType<Cast['troupe']>; far: ReturnType<Cast['troupe']>; folk: Member[] }[] = []; private nearMost = 3
-  private hallBones!: Record<string, Bone>; private coins!: InstancedMesh; private fruit!: InstancedMesh; private rubble: { g: Bone; on: boolean; y: number; v: number; court: number }[] = []
+  private hallBones!: Record<string, Bone>; private chest: Mesh[] = []; private coins!: InstancedMesh; private fruit!: InstancedMesh; private rubble: { g: Bone; on: boolean; y: number; v: number; court: number }[] = []
   private readonly fires: PointLight[] = []; private readonly hemi = new HemisphereLight('#ffe2bd', '#453446', 1.5); private readonly sun = new DirectionalLight('#ffe2b4', 2.3); private readonly glass = new DirectionalLight('#86aef2', 1.1)
   private t = 0; private phaseT = 0; private phase: Phase = 'P0_DECREE'; private cut = true; private lidOpen = 0; private lidV = 0; private blaze = 0; private slowed = 0; private strikeT = 9; private strikeMercy = false; private motes = 0; private seated = true; private point = 0; private throwT = 0; private wipeIn = 0; private sweepSide = 1; private shot = -1; private hopes = 0
   private scales!: ScalesAct
@@ -60,6 +60,8 @@ export class Stage {
     for (const [x, z] of low ? BRAZIERS.slice(0, 2) : BRAZIERS) { const l = new PointLight('#ff9238', 34, 13, 1.7); l.position.set(x * 0.93, 2.3, z); this.fires.push(l); s.add(l) }
     yield
     const hall = makeHall(); this.hallBones = hall.bones; s.add(hall.mesh); this.indoors.push(hall.mesh); const glass = makeWindow(this.view.renderer.capabilities.getMaxAnisotropy()); if (glass) { s.add(glass); this.indoors.push(glass) }
+    // The chest and its lid as they are up close; the hall holds a plain twin of both for far cameras.
+    this.chest = (['chest', 'chest-lid'] as const).map((n, i) => { const m = new Mesh(geometry(n), paintMaterial({ rim: 0.22 })); const at = hall.bones[i ? 'lid' : 'chest']!; m.position.copy(at.position); m.rotation.y = at.rotation.y; m.castShadow = m.receiveShadow = true; s.add(m); this.indoors.push(m); return m })
     const many = (name: ModelName, list: Matrix4[], o: Parameters<typeof paintMaterial>[0] = {}): InstancedMesh => { const m = new InstancedMesh(geometry(name), paintMaterial(o), list.length); list.forEach((q, i) => m.setMatrixAt(i, q)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; s.add(m); return m }
     const place = (x: number, y: number, z: number, ry = 0, k = 1): Matrix4 => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(0, ry, 0)), new Vector3(k, k, k))
     yield
@@ -338,6 +340,7 @@ export class Stage {
     const { hand, orbit, clock, lid } = this.hallBones as { hand: Bone; orbit: Bone; clock: Bone; lid: Bone }; hand.rotation.z = -turn; orbit.rotation.set(Math.sin(this.t * 0.4) * 0.5, this.t * 0.35, turn * 0.5); const beat = late ? 1 + 0.05 * Math.exp(-((1 - (left % 0.5) * 2) * 6)) : 1; clock.scale.setScalar(beat); clock.position.y = 5.45 + Math.sin(this.t * 0.9) * 0.06; clock.rotation.y = Math.sin(this.t * 0.5) * 0.12
     // the lid: a heavy hinge on the way up, no mercy on the way down
     const open = this.phase === 'P1_SATCHEL'; this.lidV += ((open ? 60 : -130) - this.lidV * 5 - (open ? this.lidOpen * 32 : 0)) * dt; this.lidOpen = Math.max(0, this.lidOpen + this.lidV * dt); if (this.lidOpen <= 0) this.lidV = 0; lid.rotation.x = -Math.min(1.95, this.lidOpen)
+    const close = open || this.phase === 'P0_DECREE' || this.phase === 'OATH' || this.lidOpen > 0; for (const m of this.chest) m.visible = close && !this.lists.on; for (const b of [lid, this.hallBones.chest!]) b.scale.setScalar(close ? 1e-4 : 1); this.chest[1]!.rotation.x = lid.rotation.x
     const court = reign.court; this.blaze = this.blaze > 0 ? Math.min(1, this.blaze + dt * 1.6) : 0; if (court === 3 && this.phase !== 'P0_DECREE' && this.phase !== 'P1_SATCHEL' && this.phase !== 'P2_CLASH' && reign.sentence?.won !== true) this.blaze = Math.max(this.blaze, 0.45); else if (this.phase === 'P5_CORONATION') this.blaze = 0
     const iron = reign.sentence?.ending === 'IRON_TYRANT'; const flick = (i: number): number => 1 + Math.sin(this.t * 11 + i * 2.1) * 0.07 + Math.sin(this.t * 23 + i) * 0.05 + (late ? Math.sin(this.t * 37 + i) * 0.16 : 0)
     this.fires.forEach((l, i) => { l.intensity = 34 * flick(i) * (1 + this.blaze * 0.9) }); this.sun.intensity = iron ? 1.2 : court === 3 ? 1.9 : 2.3; this.sun.color.set(court === 3 ? '#ffc79a' : '#ffe2b4'); this.hemi.color.set(court === 1 ? '#ffe2bd' : court === 2 ? '#e6d2ea' : '#ffc6a2'); this.hemi.intensity = iron ? 0.9 : 1.5

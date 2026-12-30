@@ -39,3 +39,4 @@ pasted image.)
 - 02:24 why is the minotaurs hand so missplaced during the blade mini-game?[Image #9]. Its not really clear how to win the lancing mini-game, how do I win?
 - 02:36 that dude is also moving weirdly during the blade mini-game[Image #10]. The lancing game is way too hard, especially on mobile, make the yellow circle bigger by 30% and allow inside the yellow circle hit anywhere for a clean hit, otherwise nobody will ever win this, I tried myself multiple times and the max I was able to achieve was 2 of 3 clean hits and really struggled to hit at all.
 - 15:39 do #music-1 and #sound-1
+- 18:58 I picked all music and sounds, read them out and wire in. Also redo the treasure chest model to look better and after that redo the 30s trailer with new sounds and music and the new chest
